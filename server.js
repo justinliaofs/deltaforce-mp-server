@@ -392,6 +392,8 @@ function broadcastRoomState(room) {
       uid: c.uid || '',
       name: c.name,
       operatorId: c.operatorId || 'dwolf',
+      combatPower: c.combatPower || 1520,
+      ready: !!c.ready || c.id === room.hostId,
       isHost: c.id === room.hostId
     });
   }
@@ -402,14 +404,38 @@ function broadcastRoomState(room) {
     mode: room.mode,
     mapId: room.mapId,
     mapTheme: room.mapTheme,
+    isPublic: !!room.isPublic,
+    inMatch: !!room.inMatch,
     players: list
   });
+}
+
+function buildPublicRoomsList() {
+  const out = [];
+  for (const room of rooms.values()) {
+    if (!room.isPublic || room.inMatch) continue;
+    if (room.clients.size === 0 || room.clients.size >= MAX_ROOM_PLAYERS) continue;
+    const host = room.clients.get(room.hostId);
+    out.push({
+      roomCode: room.code,
+      hostName: host ? host.name : '特战干员',
+      hostOp: host ? (host.operatorId || 'dwolf') : 'dwolf',
+      mode: room.mode || 'squad',
+      mapId: room.mapId || 'zerodam',
+      mapTheme: room.mapTheme || 'normal',
+      players: room.clients.size,
+      maxPlayers: MAX_ROOM_PLAYERS
+    });
+  }
+  out.sort((a, b) => b.players - a.players);
+  return out.slice(0, 20);
 }
 
 function leaveCurrentRoom(client) {
   if (!client.roomCode) return;
   const room = rooms.get(client.roomCode);
   client.roomCode = null;
+  client.ready = false;
   if (client.status !== 'offline') client.status = 'lobby';
   if (client.uid) notifyFriendsPresence(client.uid);
   if (!room) return;
@@ -422,6 +448,8 @@ function leaveCurrentRoom(client) {
   if (room.hostId === client.id) {
     const next = room.clients.keys().next();
     room.hostId = next.done ? null : next.value;
+    const newHost = room.clients.get(room.hostId);
+    if (newHost) newHost.ready = true;
   }
   broadcastRoomState(room);
 }
@@ -440,10 +468,13 @@ function joinOrCreateRoom(client, code, createIfMissing, opts) {
       mode: (opts && opts.mode) || 'squad',
       mapId: (opts && opts.mapId) || 'zerodam',
       mapTheme: (opts && opts.mapTheme) || 'normal',
+      isPublic: (opts && typeof opts.isPublic === 'boolean') ? opts.isPublic : true,
+      inMatch: false,
+      createdAt: Date.now(),
       clients: new Map()
     };
     rooms.set(code, room);
-    console.log(`[ROOM ${code}] Created by ${client.name} (${room.mapId}/${room.mode}). Rooms: ${rooms.size}`);
+    console.log(`[ROOM ${code}] Created by ${client.name} (${room.mapId}/${room.mode}/${room.isPublic ? 'PUBLIC' : 'PRIVATE'}). Rooms: ${rooms.size}`);
   }
   if (room.clients.size >= MAX_ROOM_PLAYERS) {
     sendJson(client, { type: 'error', msg: `房间 ${code} 人数已满（上限 ${MAX_ROOM_PLAYERS} 人）` });
@@ -452,7 +483,11 @@ function joinOrCreateRoom(client, code, createIfMissing, opts) {
   room.clients.set(client.id, client);
   client.roomCode = code;
   client.status = 'room';
-  if (!room.hostId || !room.clients.has(room.hostId)) room.hostId = client.id;
+  client.ready = (client.id === room.hostId);
+  if (!room.hostId || !room.clients.has(room.hostId)) {
+    room.hostId = client.id;
+    client.ready = true;
+  }
   sendJson(client, {
     type: 'welcome',
     id: client.id,
@@ -460,7 +495,8 @@ function joinOrCreateRoom(client, code, createIfMissing, opts) {
     roomCode: room.code,
     mode: room.mode,
     mapId: room.mapId,
-    mapTheme: room.mapTheme
+    mapTheme: room.mapTheme,
+    isPublic: !!room.isPublic
   });
   console.log(`[+] ${client.name} (${client.id}) joined room ${code}. Room size: ${room.clients.size}`);
   broadcastRoomState(room);
@@ -765,15 +801,55 @@ function handleMessage(client, rawText) {
     return;
   }
 
-  // ===== 3. MULTIPLAYER ROOMS (6-DIGIT CODE + LAN COMPATIBLE) =====
+  // ===== 3. MULTIPLAYER ROOMS (PUBLIC MATCHMAKING + 6-DIGIT CODE + ROOM CHAT + READY) =====
+  if (msg.type === 'list_public_rooms') {
+    sendJson(client, {
+      type: 'public_rooms_list',
+      rooms: buildPublicRoomsList(),
+      onlineCount: onlineByUid.size
+    });
+    return;
+  }
+
+  if (msg.type === 'quick_match') {
+    if (!client.uid) client.name = sanitizeName(msg.name || ('特战干员' + client.id)).slice(0, 14);
+    client.operatorId = String(msg.operatorId || client.operatorId || 'dwolf');
+    if (typeof msg.combatPower === 'number') client.combatPower = msg.combatPower;
+    const prefMap = msg.mapId || 'zerodam';
+    const prefMode = msg.mode || 'squad';
+    let targetRoom = null;
+    for (const r of rooms.values()) {
+      if (!r.isPublic || r.inMatch || r.clients.size >= MAX_ROOM_PLAYERS || r.clients.size === 0) continue;
+      if (r.code === client.roomCode) continue;
+      if (!targetRoom) targetRoom = r;
+      if (r.mapId === prefMap && r.mode === prefMode) { targetRoom = r; break; }
+    }
+    if (targetRoom) {
+      joinOrCreateRoom(client, targetRoom.code, false);
+      sendJson(client, { type: 'quick_match_result', matched: true, roomCode: targetRoom.code });
+    } else {
+      const code = generateRoomCode();
+      joinOrCreateRoom(client, code, true, {
+        mode: prefMode,
+        mapId: prefMap,
+        mapTheme: msg.mapTheme || 'normal',
+        isPublic: true
+      });
+      sendJson(client, { type: 'quick_match_result', matched: false, roomCode: code });
+    }
+    return;
+  }
+
   if (msg.type === 'create_room') {
     if (!client.uid) client.name = sanitizeName(msg.name || ('特战干员' + client.id)).slice(0, 14);
     client.operatorId = String(msg.operatorId || client.operatorId || 'dwolf');
+    if (typeof msg.combatPower === 'number') client.combatPower = msg.combatPower;
     const code = generateRoomCode();
     joinOrCreateRoom(client, code, true, {
       mode: msg.mode || 'squad',
       mapId: msg.mapId || 'zerodam',
-      mapTheme: msg.mapTheme || 'normal'
+      mapTheme: msg.mapTheme || 'normal',
+      isPublic: typeof msg.isPublic === 'boolean' ? msg.isPublic : true
     });
     return;
   }
@@ -781,6 +857,7 @@ function handleMessage(client, rawText) {
   if (msg.type === 'join_room') {
     if (!client.uid) client.name = sanitizeName(msg.name || ('特战干员' + client.id)).slice(0, 14);
     client.operatorId = String(msg.operatorId || client.operatorId || 'dwolf');
+    if (typeof msg.combatPower === 'number') client.combatPower = msg.combatPower;
     const code = String(msg.roomCode || '').replace(/\D/g, '').slice(0, 6);
     if (code.length !== 6) {
       sendJson(client, { type: 'error', msg: '请输入正确的 6 位数字房间号！' });
@@ -812,9 +889,33 @@ function handleMessage(client, rawText) {
     if (msg.mode) room.mode = msg.mode;
     if (msg.mapId) room.mapId = msg.mapId;
     if (msg.mapTheme) room.mapTheme = msg.mapTheme;
+    if (typeof msg.isPublic === 'boolean') room.isPublic = msg.isPublic;
+    broadcastRoomState(room);
+  } else if (msg.type === 'toggle_ready') {
+    client.ready = (client.id === room.hostId) ? true : !client.ready;
+    if (typeof msg.ready === 'boolean' && client.id !== room.hostId) client.ready = msg.ready;
+    if (msg.operatorId) client.operatorId = String(msg.operatorId);
+    if (typeof msg.combatPower === 'number') client.combatPower = msg.combatPower;
+    broadcastRoomState(room);
+  } else if (msg.type === 'room_chat') {
+    const text = sanitizeName(msg.text || '').slice(0, 80);
+    if (!text) return;
+    broadcastRoom(room, {
+      type: 'room_chat',
+      id: client.id,
+      uid: client.uid || '',
+      name: client.name,
+      text,
+      ts: Date.now()
+    });
+  } else if (msg.type === 'match_return') {
+    room.inMatch = false;
+    client.status = 'room';
+    if (client.uid) notifyFriendsPresence(client.uid);
     broadcastRoomState(room);
   } else if (msg.type === 'start_match') {
     if (client.id !== room.hostId) return;
+    room.inMatch = true;
     const players = [];
     for (const c of room.clients.values()) {
       c.status = 'raid';
@@ -836,6 +937,10 @@ function handleMessage(client, rawText) {
     msg.type === 'vehicle_sync' ||
     msg.type === 'fire' ||
     msg.type === 'op_skill' ||
+    msg.type === 'ping_marker' ||
+    msg.type === 'loot_drop' ||
+    msg.type === 'player_extract' ||
+    msg.type === 'player_knocked' ||
     msg.type === 'hit' ||
     msg.type === 'kill' ||
     msg.type === 'loot_taken' ||
@@ -853,6 +958,9 @@ function handleMessage(client, rawText) {
       msg.type === 'vehicle_sync' ||
       msg.type === 'fire' ||
       msg.type === 'op_skill' ||
+      msg.type === 'loot_drop' ||
+      msg.type === 'player_extract' ||
+      msg.type === 'player_knocked' ||
       msg.type === 'throw' ||
       msg.type === 'glass_break'
     ) ? client.id : null;
@@ -919,9 +1027,10 @@ const server = http.createServer((req, res) => {
   res.end(JSON.stringify({
     ok: true,
     service: 'DeltaForce-ZeroDam-Cloud-Multiplayer',
-    version: '3.1.0',
-    features: ['rooms', 'unique-callsign', 'friends', 'search', 'team-invite', 'low-latency-sync', 'op-skills-sync'],
+    version: '3.2.0',
+    features: ['rooms', 'public-matchmaking', 'room-chat', 'ready-check', 'unique-callsign', 'friends', 'search', 'team-invite', 'low-latency-sync', 'op-skills-sync', '3d-ping', 'shared-loot-drop'],
     rooms: rooms.size,
+    publicRooms: buildPublicRoomsList().length,
     players: allClients.size,
     onlineOperators: onlineByUid.size,
     registeredUsers: usersByUid.size
