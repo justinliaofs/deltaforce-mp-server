@@ -180,6 +180,17 @@ function broadcastRoom(room, obj, excludeId) {
   }
 }
 
+function broadcastRoomRaw(room, rawText, excludeId) {
+  if (!room) return;
+  const frame = encodeWsFrame(rawText);
+  for (const c of room.clients.values()) {
+    if (excludeId && c.id === excludeId) continue;
+    if (!c.socket.destroyed) {
+      try { c.socket.write(frame); } catch (e) {}
+    }
+  }
+}
+
 function getUserPresence(uid) {
   const c = onlineByUid.get(uid);
   if (!c || !c.socket || c.socket.destroyed) {
@@ -462,7 +473,7 @@ function handleMessage(client, rawText) {
   try { msg = JSON.parse(rawText); } catch (e) { return; }
 
   if (msg.type === 'ping') {
-    sendJson(client, { type: 'pong', ts: Date.now(), onlineCount: onlineByUid.size });
+    sendJson(client, { type: 'pong', cts: msg.cts || 0, ts: Date.now(), onlineCount: onlineByUid.size });
     return;
   }
 
@@ -818,20 +829,34 @@ function handleMessage(client, rawText) {
     console.log(`[MATCH ${room.code}] ${mapId}/${mapTheme}/${gameMode} players=${players.length} bots=${botCount} seed=${seed}`);
     broadcastRoom(room, { type: 'match_start', roomCode: room.code, seed, botCount, mapId, mapTheme, gameMode, players });
   } else if (
+    msg.type === 's' ||
     msg.type === 'state' ||
+    msg.type === 'bs' ||
+    msg.type === 'bot_sync' ||
     msg.type === 'vehicle_sync' ||
     msg.type === 'fire' ||
+    msg.type === 'op_skill' ||
     msg.type === 'hit' ||
     msg.type === 'kill' ||
     msg.type === 'loot_taken' ||
-    msg.type === 'bot_sync' ||
     msg.type === 'airdrop' ||
     msg.type === 'throw' ||
     msg.type === 'revive' ||
     msg.type === 'radio' ||
     msg.type === 'glass_break'
   ) {
-    broadcastRoom(room, msg, (msg.type === 'state' || msg.type === 'vehicle_sync') ? client.id : null);
+    const excludeSender = (
+      msg.type === 's' ||
+      msg.type === 'state' ||
+      msg.type === 'bs' ||
+      msg.type === 'bot_sync' ||
+      msg.type === 'vehicle_sync' ||
+      msg.type === 'fire' ||
+      msg.type === 'op_skill' ||
+      msg.type === 'throw' ||
+      msg.type === 'glass_break'
+    ) ? client.id : null;
+    broadcastRoomRaw(room, rawText, excludeSender);
   }
 }
 
@@ -894,8 +919,8 @@ const server = http.createServer((req, res) => {
   res.end(JSON.stringify({
     ok: true,
     service: 'DeltaForce-ZeroDam-Cloud-Multiplayer',
-    version: '3.0.0',
-    features: ['rooms', 'unique-callsign', 'friends', 'search', 'team-invite'],
+    version: '3.1.0',
+    features: ['rooms', 'unique-callsign', 'friends', 'search', 'team-invite', 'low-latency-sync', 'op-skills-sync'],
     rooms: rooms.size,
     players: allClients.size,
     onlineOperators: onlineByUid.size,
@@ -906,6 +931,11 @@ const server = http.createServer((req, res) => {
 server.on('upgrade', (req, socket) => {
   const key = req.headers['sec-websocket-key'];
   if (!key) { socket.destroy(); return; }
+  // Disable Nagle's algorithm immediately for real-time low-latency frame sync!
+  try {
+    socket.setNoDelay(true);
+    socket.setKeepAlive(true, 10000);
+  } catch (e) {}
   const accept = crypto.createHash('sha1').update(key + WS_GUID).digest('base64');
   socket.write(
     'HTTP/1.1 101 Switching Protocols\r\n' +
