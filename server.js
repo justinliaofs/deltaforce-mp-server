@@ -1,5 +1,5 @@
-// DeltaForce Zero Dam - Zero-Dependency Multi-Room Cloud WebSocket + UDP LAN Server
-// Supports Render / Railway / Fly.io / Aliyun / Tencent Cloud VPS & PC!
+// DeltaForce Zero Dam - Zero-Dependency Cloud Multiplayer + Unique Callsign & Friends Server v3.0
+// Supports Render / Railway / Fly.io / Aliyun / Tencent Cloud VPS & Local PC!
 // Usage: node server.js [port]   (or PORT env var on cloud platforms)
 'use strict';
 
@@ -7,15 +7,119 @@ const http = require('http');
 const crypto = require('crypto');
 const dgram = require('dgram');
 const os = require('os');
+const fs = require('fs');
+const path = require('path');
 
 const PORT = parseInt(process.argv[2] || process.env.PORT || '8765', 10);
 const LAN_PORT = 8766;
 const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 const MAX_ROOM_PLAYERS = 6;
+const DATA_DIR = path.join(__dirname, 'data');
+const SOCIAL_DB_PATH = path.join(DATA_DIR, 'social_db.json');
 
 let nextClientId = 1;
-const allClients = new Map(); // id -> client
-const rooms = new Map();      // roomCode (6 digits) -> { code, hostId, mode, mapId, mapTheme, clients: Map }
+const allClients = new Map();     // connId -> client
+const rooms = new Map();          // roomCode (6 digits) -> { code, hostId, mode, mapId, mapTheme, clients: Map }
+
+// Global Account & Friends Registry
+const usersByUid = new Map();     // uid -> UserRecord
+const uidByNameLower = new Map(); // nameLower -> uid
+const onlineByUid = new Map();    // uid -> client
+
+let saveDbTimer = null;
+
+function sanitizeName(raw) {
+  return String(raw || '').replace(/[\r\n\t\u0000-\u001f]/g, '').trim();
+}
+
+function validateCallsign(name) {
+  const clean = sanitizeName(name);
+  if (clean.length < 2 || clean.length > 12) {
+    return { ok: false, msg: '干员代号长度需为 2~12 个字符！' };
+  }
+  if (/^\s+$/.test(clean)) {
+    return { ok: false, msg: '干员代号不能全为空格！' };
+  }
+  const reserved = ['红狼干员01', '地铁特种兵', '特战干员', '房主', '系统', 'admin'];
+  if (reserved.includes(clean.toLowerCase()) || reserved.includes(clean)) {
+    return { ok: false, msg: '不能使用系统默认占位名称，请起一个专属干员代号！' };
+  }
+  return { ok: true, clean };
+}
+
+function loadSocialDb() {
+  try {
+    if (!fs.existsSync(SOCIAL_DB_PATH)) return;
+    const raw = fs.readFileSync(SOCIAL_DB_PATH, 'utf8');
+    const parsed = JSON.parse(raw);
+    if (!parsed || !Array.isArray(parsed.users)) return;
+    for (const u of parsed.users) {
+      if (!u || !u.uid || !u.name) continue;
+      const clean = sanitizeName(u.name);
+      if (!clean) continue;
+      const rec = {
+        uid: String(u.uid),
+        name: clean,
+        nameLower: clean.toLowerCase(),
+        operatorId: String(u.operatorId || 'dwolf'),
+        level: Number(u.level) || 1,
+        extracts: Number(u.extracts) || 0,
+        createdAt: Number(u.createdAt) || Date.now(),
+        lastSeen: Number(u.lastSeen) || Date.now(),
+        friends: new Set(Array.isArray(u.friends) ? u.friends.map(String) : []),
+        incomingReqs: new Map(),
+        outgoingReqs: new Set(Array.isArray(u.outgoingReqs) ? u.outgoingReqs.map(String) : [])
+      };
+      if (Array.isArray(u.incomingReqs)) {
+        for (const r of u.incomingReqs) {
+          if (r && r.fromUid) {
+            rec.incomingReqs.set(String(r.fromUid), {
+              fromUid: String(r.fromUid),
+              fromName: String(r.fromName || '特战干员'),
+              operatorId: String(r.operatorId || 'dwolf'),
+              level: Number(r.level) || 1,
+              note: String(r.note || '').slice(0, 30),
+              ts: Number(r.ts) || Date.now()
+            });
+          }
+        }
+      }
+      usersByUid.set(rec.uid, rec);
+      uidByNameLower.set(rec.nameLower, rec.uid);
+    }
+    console.log(`[DB] Loaded ${usersByUid.size} registered operators from social_db.json`);
+  } catch (e) {
+    console.log('[DB] Skip load:', e.message);
+  }
+}
+
+function scheduleSaveDb() {
+  if (saveDbTimer) return;
+  saveDbTimer = setTimeout(() => {
+    saveDbTimer = null;
+    try {
+      if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+      const users = [];
+      for (const u of usersByUid.values()) {
+        users.push({
+          uid: u.uid,
+          name: u.name,
+          operatorId: u.operatorId,
+          level: u.level,
+          extracts: u.extracts,
+          createdAt: u.createdAt,
+          lastSeen: u.lastSeen,
+          friends: Array.from(u.friends),
+          incomingReqs: Array.from(u.incomingReqs.values()),
+          outgoingReqs: Array.from(u.outgoingReqs)
+        });
+      }
+      fs.writeFileSync(SOCIAL_DB_PATH, JSON.stringify({ updatedAt: Date.now(), users }), 'utf8');
+    } catch (e) {}
+  }, 1500);
+}
+
+loadSocialDb();
 
 function getLocalIp() {
   const ifaces = os.networkInterfaces();
@@ -76,12 +180,205 @@ function broadcastRoom(room, obj, excludeId) {
   }
 }
 
+function getUserPresence(uid) {
+  const c = onlineByUid.get(uid);
+  if (!c || !c.socket || c.socket.destroyed) {
+    return { status: 'offline', roomCode: '' };
+  }
+  if (c.status === 'raid') return { status: 'raid', roomCode: c.roomCode || '' };
+  if (c.roomCode) return { status: 'room', roomCode: c.roomCode };
+  return { status: 'lobby', roomCode: '' };
+}
+
+function buildPublicUserInfo(rec, viewerUid) {
+  const pres = getUserPresence(rec.uid);
+  const viewer = viewerUid ? usersByUid.get(viewerUid) : null;
+  let relation = 'none';
+  if (viewer) {
+    if (viewer.friends.has(rec.uid)) relation = 'friend';
+    else if (viewer.outgoingReqs.has(rec.uid)) relation = 'outgoing';
+    else if (viewer.incomingReqs.has(rec.uid)) relation = 'incoming';
+  }
+  return {
+    uid: rec.uid,
+    name: rec.name,
+    operatorId: rec.operatorId || 'dwolf',
+    level: rec.level || 1,
+    extracts: rec.extracts || 0,
+    status: pres.status,
+    roomCode: pres.roomCode,
+    lastSeen: rec.lastSeen || Date.now(),
+    relation
+  };
+}
+
+function buildSocialSnapshot(uid) {
+  const rec = usersByUid.get(uid);
+  if (!rec) return { friends: [], incoming: [], outgoing: [], onlineCount: onlineByUid.size };
+
+  const friends = [];
+  for (const fUid of rec.friends) {
+    const fRec = usersByUid.get(fUid);
+    if (!fRec) continue;
+    friends.push(buildPublicUserInfo(fRec, uid));
+  }
+  const statusRank = { room: 3, lobby: 2, raid: 1, offline: 0 };
+  friends.sort((a, b) => (statusRank[b.status] || 0) - (statusRank[a.status] || 0) || a.name.localeCompare(b.name));
+
+  const incoming = [];
+  for (const req of rec.incomingReqs.values()) {
+    const fRec = usersByUid.get(req.fromUid);
+    const pres = getUserPresence(req.fromUid);
+    incoming.push({
+      fromUid: req.fromUid,
+      fromName: fRec ? fRec.name : req.fromName,
+      operatorId: fRec ? fRec.operatorId : req.operatorId,
+      level: fRec ? fRec.level : req.level,
+      status: pres.status,
+      note: req.note || '',
+      ts: req.ts || Date.now()
+    });
+  }
+  incoming.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+
+  const outgoing = [];
+  for (const tUid of rec.outgoingReqs) {
+    const tRec = usersByUid.get(tUid);
+    if (!tRec) continue;
+    outgoing.push(buildPublicUserInfo(tRec, uid));
+  }
+
+  return {
+    friends,
+    incoming,
+    outgoing,
+    onlineCount: onlineByUid.size
+  };
+}
+
+function pushSocialUpdate(uid) {
+  const c = onlineByUid.get(uid);
+  if (!c) return;
+  sendJson(c, { type: 'social_update', social: buildSocialSnapshot(uid) });
+}
+
+function notifyFriendsPresence(uid) {
+  const rec = usersByUid.get(uid);
+  if (!rec) return;
+  const pres = getUserPresence(uid);
+  const payload = {
+    type: 'friend_presence',
+    uid: rec.uid,
+    name: rec.name,
+    operatorId: rec.operatorId,
+    level: rec.level,
+    extracts: rec.extracts,
+    status: pres.status,
+    roomCode: pres.roomCode
+  };
+  for (const fUid of rec.friends) {
+    const fc = onlineByUid.get(fUid);
+    if (fc) sendJson(fc, payload);
+  }
+}
+
+function mergeLocalFriends(rec, localFriends) {
+  if (!rec || !Array.isArray(localFriends)) return;
+  let changed = false;
+  for (const lf of localFriends.slice(0, 60)) {
+    if (!lf || !lf.uid || !lf.name) continue;
+    const fUid = String(lf.uid).slice(0, 32);
+    const fName = sanitizeName(lf.name).slice(0, 12);
+    if (!fUid || !fName || fUid === rec.uid) continue;
+    let fRec = usersByUid.get(fUid);
+    if (!fRec) {
+      const lower = fName.toLowerCase();
+      if (!uidByNameLower.has(lower)) {
+        fRec = {
+          uid: fUid,
+          name: fName,
+          nameLower: lower,
+          operatorId: String(lf.operatorId || 'dwolf'),
+          level: Number(lf.level) || 1,
+          extracts: Number(lf.extracts) || 0,
+          createdAt: Date.now(),
+          lastSeen: Date.now() - 60000,
+          friends: new Set(),
+          incomingReqs: new Map(),
+          outgoingReqs: new Set()
+        };
+        usersByUid.set(fUid, fRec);
+        uidByNameLower.set(lower, fUid);
+        changed = true;
+      } else {
+        fRec = usersByUid.get(uidByNameLower.get(lower));
+      }
+    }
+    if (fRec && fRec.uid !== rec.uid) {
+      if (!rec.friends.has(fRec.uid)) { rec.friends.add(fRec.uid); changed = true; }
+      if (!fRec.friends.has(rec.uid)) { fRec.friends.add(rec.uid); changed = true; }
+    }
+  }
+  if (changed) scheduleSaveDb();
+}
+
+function bindClientAccount(client, uid, cleanName, meta) {
+  const lower = cleanName.toLowerCase();
+  let rec = usersByUid.get(uid);
+  if (!rec) {
+    rec = {
+      uid,
+      name: cleanName,
+      nameLower: lower,
+      operatorId: String((meta && meta.operatorId) || 'dwolf'),
+      level: Number((meta && meta.level) || 1),
+      extracts: Number((meta && meta.extracts) || 0),
+      createdAt: Date.now(),
+      lastSeen: Date.now(),
+      friends: new Set(),
+      incomingReqs: new Map(),
+      outgoingReqs: new Set()
+    };
+    usersByUid.set(uid, rec);
+    uidByNameLower.set(lower, uid);
+  } else {
+    if (rec.nameLower !== lower) {
+      if (uidByNameLower.get(rec.nameLower) === uid) uidByNameLower.delete(rec.nameLower);
+      rec.name = cleanName;
+      rec.nameLower = lower;
+      uidByNameLower.set(lower, uid);
+    }
+    if (meta && meta.operatorId) rec.operatorId = String(meta.operatorId);
+    if (meta && typeof meta.level === 'number') rec.level = meta.level;
+    if (meta && typeof meta.extracts === 'number') rec.extracts = meta.extracts;
+    rec.lastSeen = Date.now();
+  }
+
+  if (meta && Array.isArray(meta.localFriends)) {
+    mergeLocalFriends(rec, meta.localFriends);
+  }
+
+  const prevConn = onlineByUid.get(uid);
+  if (prevConn && prevConn !== client) {
+    prevConn.uid = null;
+  }
+  client.uid = uid;
+  client.name = rec.name;
+  client.operatorId = rec.operatorId;
+  client.status = client.roomCode ? 'room' : 'lobby';
+  onlineByUid.set(uid, client);
+  scheduleSaveDb();
+  notifyFriendsPresence(uid);
+  return rec;
+}
+
 function broadcastRoomState(room) {
   if (!room) return;
   const list = [];
   for (const c of room.clients.values()) {
     list.push({
       id: c.id,
+      uid: c.uid || '',
       name: c.name,
       operatorId: c.operatorId || 'dwolf',
       isHost: c.id === room.hostId
@@ -102,6 +399,8 @@ function leaveCurrentRoom(client) {
   if (!client.roomCode) return;
   const room = rooms.get(client.roomCode);
   client.roomCode = null;
+  if (client.status !== 'offline') client.status = 'lobby';
+  if (client.uid) notifyFriendsPresence(client.uid);
   if (!room) return;
   room.clients.delete(client.id);
   if (room.clients.size === 0) {
@@ -122,7 +421,7 @@ function joinOrCreateRoom(client, code, createIfMissing, opts) {
   if (!room) {
     if (!createIfMissing) {
       sendJson(client, { type: 'error', msg: `房间号 ${code} 不存在或已解散！` });
-      return;
+      return null;
     }
     room = {
       code,
@@ -137,10 +436,11 @@ function joinOrCreateRoom(client, code, createIfMissing, opts) {
   }
   if (room.clients.size >= MAX_ROOM_PLAYERS) {
     sendJson(client, { type: 'error', msg: `房间 ${code} 人数已满（上限 ${MAX_ROOM_PLAYERS} 人）` });
-    return;
+    return null;
   }
   room.clients.set(client.id, client);
   client.roomCode = code;
+  client.status = 'room';
   if (!room.hostId || !room.clients.has(room.hostId)) room.hostId = client.id;
   sendJson(client, {
     type: 'welcome',
@@ -153,6 +453,8 @@ function joinOrCreateRoom(client, code, createIfMissing, opts) {
   });
   console.log(`[+] ${client.name} (${client.id}) joined room ${code}. Room size: ${room.clients.size}`);
   broadcastRoomState(room);
+  if (client.uid) notifyFriendsPresence(client.uid);
+  return room;
 }
 
 function handleMessage(client, rawText) {
@@ -160,13 +462,302 @@ function handleMessage(client, rawText) {
   try { msg = JSON.parse(rawText); } catch (e) { return; }
 
   if (msg.type === 'ping') {
-    sendJson(client, { type: 'pong', ts: Date.now() });
+    sendJson(client, { type: 'pong', ts: Date.now(), onlineCount: onlineByUid.size });
     return;
   }
 
+  // ===== 1. ACCOUNT AUTH & UNIQUE CALLSIGN REGISTRATION =====
+  if (msg.type === 'auth_hello') {
+    const uid = String(msg.uid || '').trim().slice(0, 32);
+    const rawName = sanitizeName(msg.name || '');
+    if (!uid || !rawName) {
+      sendJson(client, { type: 'auth_result', ok: true, needRegister: true, onlineCount: onlineByUid.size });
+      return;
+    }
+    const v = validateCallsign(rawName);
+    if (!v.ok) {
+      sendJson(client, { type: 'auth_result', ok: false, needRegister: true, msg: v.msg });
+      return;
+    }
+    const lower = v.clean.toLowerCase();
+    const ownerUid = uidByNameLower.get(lower);
+    if (ownerUid && ownerUid !== uid) {
+      sendJson(client, {
+        type: 'auth_result',
+        ok: false,
+        needRegister: true,
+        reason: 'duplicate',
+        msg: `干员代号【${v.clean}】已被其他玩家注册，请重新设定唯一代号！`
+      });
+      return;
+    }
+    const rec = bindClientAccount(client, uid, v.clean, msg);
+    console.log(`[AUTH] ${rec.name} (${rec.uid}) online. Users: ${usersByUid.size}, Online: ${onlineByUid.size}`);
+    sendJson(client, {
+      type: 'auth_result',
+      ok: true,
+      needRegister: false,
+      uid: rec.uid,
+      name: rec.name,
+      social: buildSocialSnapshot(rec.uid)
+    });
+    return;
+  }
+
+  if (msg.type === 'register_name') {
+    const uid = String(msg.uid || '').trim().slice(0, 32);
+    if (!uid) {
+      sendJson(client, { type: 'register_result', ok: false, msg: '无效账号 ID，请重启游戏重试' });
+      return;
+    }
+    const v = validateCallsign(msg.name || '');
+    if (!v.ok) {
+      sendJson(client, { type: 'register_result', ok: false, reason: 'invalid', msg: v.msg });
+      return;
+    }
+    const lower = v.clean.toLowerCase();
+    const ownerUid = uidByNameLower.get(lower);
+    if (ownerUid && ownerUid !== uid) {
+      sendJson(client, {
+        type: 'register_result',
+        ok: false,
+        reason: 'duplicate',
+        msg: `❌ 干员代号【${v.clean}】已被其他玩家占用，请更换其他名字！`
+      });
+      return;
+    }
+    const rec = bindClientAccount(client, uid, v.clean, msg);
+    console.log(`[REGISTER] New/Updated operator: ${rec.name} (${rec.uid}). Total users: ${usersByUid.size}`);
+    sendJson(client, {
+      type: 'register_result',
+      ok: true,
+      uid: rec.uid,
+      name: rec.name,
+      social: buildSocialSnapshot(rec.uid),
+      msg: `✅ 干员建档成功！欢迎加入 G.T.I.，【${rec.name}】！`
+    });
+    return;
+  }
+
+  // ===== 2. SOCIAL: SEARCH USERS, FRIEND REQUESTS, ACCEPT/REJECT, REMOVE, INVITE =====
+  if (msg.type === 'search_users') {
+    const query = sanitizeName(msg.query || '').toLowerCase();
+    const results = [];
+    for (const rec of usersByUid.values()) {
+      if (client.uid && rec.uid === client.uid) continue;
+      if (!query) {
+        results.push(buildPublicUserInfo(rec, client.uid));
+      } else {
+        const nameHit = rec.nameLower.includes(query);
+        const uidHit = rec.uid.toLowerCase().includes(query);
+        if (nameHit || uidHit) {
+          results.push(buildPublicUserInfo(rec, client.uid));
+        }
+      }
+    }
+    const statusRank = { room: 3, lobby: 2, raid: 1, offline: 0 };
+    results.sort((a, b) => {
+      if (query) {
+        const aExact = a.name.toLowerCase() === query ? 1 : 0;
+        const bExact = b.name.toLowerCase() === query ? 1 : 0;
+        if (bExact !== aExact) return bExact - aExact;
+      }
+      return (statusRank[b.status] || 0) - (statusRank[a.status] || 0) || (b.lastSeen || 0) - (a.lastSeen || 0);
+    });
+    sendJson(client, {
+      type: 'search_users_result',
+      query: sanitizeName(msg.query || ''),
+      results: results.slice(0, 25),
+      onlineCount: onlineByUid.size
+    });
+    return;
+  }
+
+  if (msg.type === 'get_social') {
+    if (!client.uid) return;
+    sendJson(client, { type: 'social_update', social: buildSocialSnapshot(client.uid) });
+    return;
+  }
+
+  if (msg.type === 'friend_request') {
+    if (!client.uid || !usersByUid.has(client.uid)) {
+      sendJson(client, { type: 'friend_action_result', ok: false, msg: '请先注册干员代号后再添加好友！' });
+      return;
+    }
+    const self = usersByUid.get(client.uid);
+    let targetUid = String(msg.targetUid || '').trim();
+    if (!targetUid && msg.targetName) {
+      targetUid = uidByNameLower.get(sanitizeName(msg.targetName).toLowerCase()) || '';
+    }
+    const target = usersByUid.get(targetUid);
+    if (!target) {
+      sendJson(client, { type: 'friend_action_result', ok: false, msg: '未找到该干员，请确认对方名字是否正确！' });
+      return;
+    }
+    if (target.uid === self.uid) {
+      sendJson(client, { type: 'friend_action_result', ok: false, msg: '不能添加自己为好友！' });
+      return;
+    }
+    if (self.friends.has(target.uid)) {
+      sendJson(client, { type: 'friend_action_result', ok: false, msg: `【${target.name}】已经是你的好友了！` });
+      return;
+    }
+    // If target already sent us a request, accept immediately!
+    if (self.incomingReqs.has(target.uid)) {
+      self.incomingReqs.delete(target.uid);
+      target.outgoingReqs.delete(self.uid);
+      self.friends.add(target.uid);
+      target.friends.add(self.uid);
+      scheduleSaveDb();
+      pushSocialUpdate(self.uid);
+      pushSocialUpdate(target.uid);
+      const tc = onlineByUid.get(target.uid);
+      if (tc) sendJson(tc, { type: 'friend_accepted', uid: self.uid, name: self.name });
+      sendJson(client, { type: 'friend_action_result', ok: true, targetUid: target.uid, msg: `🎉 你们互相申请，已与【${target.name}】成为好友！` });
+      return;
+    }
+    if (self.outgoingReqs.has(target.uid)) {
+      sendJson(client, { type: 'friend_action_result', ok: false, msg: `已向【${target.name}】发送过好友申请，等待对方通过` });
+      return;
+    }
+
+    const note = sanitizeName(msg.note || '请求添加你为战友，一起零号大坝摸金！').slice(0, 30);
+    self.outgoingReqs.add(target.uid);
+    target.incomingReqs.set(self.uid, {
+      fromUid: self.uid,
+      fromName: self.name,
+      operatorId: self.operatorId,
+      level: self.level,
+      note,
+      ts: Date.now()
+    });
+    scheduleSaveDb();
+    pushSocialUpdate(self.uid);
+    const tc = onlineByUid.get(target.uid);
+    if (tc) {
+      sendJson(tc, {
+        type: 'friend_request_received',
+        fromUid: self.uid,
+        fromName: self.name,
+        operatorId: self.operatorId,
+        level: self.level,
+        note
+      });
+      pushSocialUpdate(target.uid);
+    }
+    sendJson(client, { type: 'friend_action_result', ok: true, targetUid: target.uid, msg: `📨 已向【${target.name}】发送好友申请！` });
+    return;
+  }
+
+  if (msg.type === 'friend_respond') {
+    if (!client.uid || !usersByUid.has(client.uid)) return;
+    const self = usersByUid.get(client.uid);
+    const fromUid = String(msg.fromUid || '').trim();
+    const accept = !!msg.accept;
+    const req = self.incomingReqs.get(fromUid);
+    if (!req) {
+      sendJson(client, { type: 'friend_action_result', ok: false, msg: '该好友申请已处理或已过期' });
+      pushSocialUpdate(self.uid);
+      return;
+    }
+    self.incomingReqs.delete(fromUid);
+    const sender = usersByUid.get(fromUid);
+    if (sender) sender.outgoingReqs.delete(self.uid);
+
+    if (accept && sender) {
+      self.friends.add(sender.uid);
+      sender.friends.add(self.uid);
+      scheduleSaveDb();
+      pushSocialUpdate(self.uid);
+      pushSocialUpdate(sender.uid);
+      const sc = onlineByUid.get(sender.uid);
+      if (sc) sendJson(sc, { type: 'friend_accepted', uid: self.uid, name: self.name });
+      sendJson(client, { type: 'friend_action_result', ok: true, msg: `✅ 已同意【${sender.name}】的好友申请！` });
+    } else {
+      scheduleSaveDb();
+      pushSocialUpdate(self.uid);
+      if (sender) pushSocialUpdate(sender.uid);
+      sendJson(client, { type: 'friend_action_result', ok: true, msg: `已拒绝【${req.fromName}】的好友申请` });
+    }
+    return;
+  }
+
+  if (msg.type === 'friend_remove') {
+    if (!client.uid || !usersByUid.has(client.uid)) return;
+    const self = usersByUid.get(client.uid);
+    const targetUid = String(msg.targetUid || '').trim();
+    const target = usersByUid.get(targetUid);
+    self.friends.delete(targetUid);
+    if (target) target.friends.delete(self.uid);
+    scheduleSaveDb();
+    pushSocialUpdate(self.uid);
+    if (target) pushSocialUpdate(target.uid);
+    sendJson(client, { type: 'friend_action_result', ok: true, msg: target ? `已将【${target.name}】移出好友列表` : '已删除好友' });
+    return;
+  }
+
+  if (msg.type === 'friend_invite') {
+    if (!client.uid || !usersByUid.has(client.uid)) {
+      sendJson(client, { type: 'friend_action_result', ok: false, msg: '请先注册干员代号后再邀请好友！' });
+      return;
+    }
+    const self = usersByUid.get(client.uid);
+    const targetUid = String(msg.targetUid || '').trim();
+    const targetClient = onlineByUid.get(targetUid);
+    const targetRec = usersByUid.get(targetUid);
+    if (!targetClient || !targetRec) {
+      sendJson(client, { type: 'friend_action_result', ok: false, msg: '对方当前离线，无法接收组队邀请' });
+      return;
+    }
+    let room = client.roomCode ? rooms.get(client.roomCode) : null;
+    if (!room) {
+      const code = generateRoomCode();
+      room = joinOrCreateRoom(client, code, true, {
+        mode: msg.mode || 'squad',
+        mapId: msg.mapId || 'zerodam',
+        mapTheme: msg.mapTheme || 'normal'
+      });
+    }
+    if (!room) return;
+    sendJson(targetClient, {
+      type: 'team_invite',
+      fromUid: self.uid,
+      fromName: self.name,
+      operatorId: self.operatorId,
+      roomCode: room.code,
+      mapId: room.mapId,
+      mapTheme: room.mapTheme,
+      mode: room.mode
+    });
+    sendJson(client, {
+      type: 'friend_action_result',
+      ok: true,
+      roomCode: room.code,
+      msg: `⚔ 已向好友【${targetRec.name}】发出组队邀请（房间号 ${room.code}）！`
+    });
+    return;
+  }
+
+  if (msg.type === 'presence_update') {
+    if (msg.operatorId) client.operatorId = String(msg.operatorId);
+    if (msg.status === 'raid' || msg.status === 'lobby' || msg.status === 'room') {
+      client.status = msg.status;
+    }
+    if (client.uid && usersByUid.has(client.uid)) {
+      const rec = usersByUid.get(client.uid);
+      if (msg.operatorId) rec.operatorId = String(msg.operatorId);
+      if (typeof msg.level === 'number') rec.level = msg.level;
+      if (typeof msg.extracts === 'number') rec.extracts = msg.extracts;
+      rec.lastSeen = Date.now();
+      notifyFriendsPresence(client.uid);
+    }
+    return;
+  }
+
+  // ===== 3. MULTIPLAYER ROOMS (6-DIGIT CODE + LAN COMPATIBLE) =====
   if (msg.type === 'create_room') {
-    client.name = String(msg.name || ('特战干员' + client.id)).slice(0, 14);
-    client.operatorId = String(msg.operatorId || 'dwolf');
+    if (!client.uid) client.name = sanitizeName(msg.name || ('特战干员' + client.id)).slice(0, 14);
+    client.operatorId = String(msg.operatorId || client.operatorId || 'dwolf');
     const code = generateRoomCode();
     joinOrCreateRoom(client, code, true, {
       mode: msg.mode || 'squad',
@@ -177,8 +768,8 @@ function handleMessage(client, rawText) {
   }
 
   if (msg.type === 'join_room') {
-    client.name = String(msg.name || ('特战干员' + client.id)).slice(0, 14);
-    client.operatorId = String(msg.operatorId || 'dwolf');
+    if (!client.uid) client.name = sanitizeName(msg.name || ('特战干员' + client.id)).slice(0, 14);
+    client.operatorId = String(msg.operatorId || client.operatorId || 'dwolf');
     const code = String(msg.roomCode || '').replace(/\D/g, '').slice(0, 6);
     if (code.length !== 6) {
       sendJson(client, { type: 'error', msg: '请输入正确的 6 位数字房间号！' });
@@ -188,10 +779,16 @@ function handleMessage(client, rawText) {
     return;
   }
 
-  // Legacy LAN / quick-join fallback (uses shared room '000000' if no roomCode specified)
+  if (msg.type === 'leave_room') {
+    leaveCurrentRoom(client);
+    sendJson(client, { type: 'room_left' });
+    return;
+  }
+
+  // Legacy LAN / quick-join fallback
   if (msg.type === 'join') {
-    client.name = String(msg.name || ('特战干员' + client.id)).slice(0, 14);
-    client.operatorId = String(msg.operatorId || 'dwolf');
+    if (!client.uid) client.name = sanitizeName(msg.name || ('特战干员' + client.id)).slice(0, 14);
+    client.operatorId = String(msg.operatorId || client.operatorId || 'dwolf');
     const code = msg.roomCode ? String(msg.roomCode).replace(/\D/g, '').slice(0, 6) : '000000';
     joinOrCreateRoom(client, code || '000000', true, { mode: msg.mode, mapId: msg.mapId, mapTheme: msg.mapTheme });
     return;
@@ -209,7 +806,9 @@ function handleMessage(client, rawText) {
     if (client.id !== room.hostId) return;
     const players = [];
     for (const c of room.clients.values()) {
-      players.push({ id: c.id, name: c.name, operatorId: c.operatorId || 'dwolf' });
+      c.status = 'raid';
+      if (c.uid) notifyFriendsPresence(c.uid);
+      players.push({ id: c.id, uid: c.uid || '', name: c.name, operatorId: c.operatorId || 'dwolf' });
     }
     const seed = msg.seed || (Math.floor(Math.random() * 900000) + 100000);
     const botCount = typeof msg.botCount === 'number' ? msg.botCount : 12;
@@ -295,9 +894,12 @@ const server = http.createServer((req, res) => {
   res.end(JSON.stringify({
     ok: true,
     service: 'DeltaForce-ZeroDam-Cloud-Multiplayer',
-    version: '2.0.0',
+    version: '3.0.0',
+    features: ['rooms', 'unique-callsign', 'friends', 'search', 'team-invite'],
     rooms: rooms.size,
-    players: allClients.size
+    players: allClients.size,
+    onlineOperators: onlineByUid.size,
+    registeredUsers: usersByUid.size
   }));
 });
 
@@ -313,7 +915,16 @@ server.on('upgrade', (req, socket) => {
   );
 
   const id = 'p_' + (nextClientId++);
-  const client = { id, name: '特战干员', operatorId: 'dwolf', roomCode: null, socket, buf: Buffer.alloc(0) };
+  const client = {
+    id,
+    uid: null,
+    name: '特战干员',
+    operatorId: 'dwolf',
+    status: 'lobby',
+    roomCode: null,
+    socket,
+    buf: Buffer.alloc(0)
+  };
   allClients.set(id, client);
 
   socket.on('data', (chunk) => {
@@ -324,7 +935,14 @@ server.on('upgrade', (req, socket) => {
   const cleanup = () => {
     if (!allClients.has(id)) return;
     allClients.delete(id);
+    client.status = 'offline';
     leaveCurrentRoom(client);
+    if (client.uid && onlineByUid.get(client.uid) === client) {
+      onlineByUid.delete(client.uid);
+      const rec = usersByUid.get(client.uid);
+      if (rec) rec.lastSeen = Date.now();
+      notifyFriendsPresence(client.uid);
+    }
     console.log(`[-] ${client.name} (${id}) disconnected. Online: ${allClients.size}`);
   };
 
@@ -335,10 +953,9 @@ server.on('upgrade', (req, socket) => {
 server.listen(PORT, '0.0.0.0', () => {
   const ip = getLocalIp();
   console.log('====================================================');
-  console.log('  三角洲行动：零号大坝 - 公网多房间远程联机服务器 v2.0');
-  console.log(`  监听端口: ${PORT} (支持 6 位房间号多房间隔离)`);
+  console.log('  三角洲行动：零号大坝 - 云端好友 & 多房间联机服 v3.0');
+  console.log(`  监听端口: ${PORT} (唯一干员代号 + 好友系统 + 6位房间号)`);
   console.log(`  局域网地址: ws://${ip}:${PORT}`);
-  console.log('  公网部署后填入 APK【公网服务器地址】即可 6 位房间号开黑！');
   console.log('====================================================');
 });
 
