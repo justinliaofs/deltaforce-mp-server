@@ -26,6 +26,23 @@ const usersByUid = new Map();     // uid -> UserRecord
 const uidByNameLower = new Map(); // nameLower -> uid
 const onlineByUid = new Map();    // uid -> client
 
+// Global & Private Chat History (in-memory ring buffers)
+const worldChatHistory = [];      // last 40 world lobby messages
+const privateChats = new Map();   // "uidA|uidB" -> last 40 private messages
+
+function getPrivateChatKey(uid1, uid2) {
+  return [String(uid1 || ''), String(uid2 || '')].sort().join('|');
+}
+
+function broadcastAll(obj) {
+  const frame = encodeWsFrame(JSON.stringify(obj));
+  for (const c of allClients.values()) {
+    if (c && c.socket && !c.socket.destroyed) {
+      try { c.socket.write(frame); } catch (e) {}
+    }
+  }
+}
+
 let saveDbTimer = null;
 
 function sanitizeName(raw) {
@@ -546,7 +563,8 @@ function handleMessage(client, rawText) {
       needRegister: false,
       uid: rec.uid,
       name: rec.name,
-      social: buildSocialSnapshot(rec.uid)
+      social: buildSocialSnapshot(rec.uid),
+      worldChat: worldChatHistory.slice(-25)
     });
     return;
   }
@@ -581,8 +599,92 @@ function handleMessage(client, rawText) {
       uid: rec.uid,
       name: rec.name,
       social: buildSocialSnapshot(rec.uid),
+      worldChat: worldChatHistory.slice(-25),
       msg: `✅ 干员建档成功！欢迎加入 G.T.I.，【${rec.name}】！`
     });
+    return;
+  }
+
+  // ===== 1.5 GLOBAL WORLD CHAT & FRIEND PRIVATE CHAT (OUT-OF-RAID LOBBY CHAT) =====
+  if (msg.type === 'get_world_chat') {
+    sendJson(client, { type: 'world_chat_history', messages: worldChatHistory.slice(-40) });
+    return;
+  }
+
+  if (msg.type === 'world_chat') {
+    const now = Date.now();
+    if (client._lastWorldChatTs && now - client._lastWorldChatTs < 700) {
+      sendJson(client, { type: 'chat_error', msg: '发言太快了，请稍后再试' });
+      return;
+    }
+    const text = sanitizeName(msg.text || '').slice(0, 100);
+    if (!text) return;
+    client._lastWorldChatTs = now;
+    const rec = client.uid ? usersByUid.get(client.uid) : null;
+    const entry = {
+      type: 'world_chat',
+      id: client.id,
+      uid: client.uid || '',
+      name: rec ? rec.name : (client.name || '特战干员'),
+      operatorId: rec ? rec.operatorId : (client.operatorId || 'dwolf'),
+      level: rec ? rec.level : 1,
+      text,
+      ts: now
+    };
+    worldChatHistory.push(entry);
+    if (worldChatHistory.length > 40) worldChatHistory.shift();
+    broadcastAll(entry);
+    return;
+  }
+
+  if (msg.type === 'get_private_chat') {
+    if (!client.uid) return;
+    const targetUid = String(msg.targetUid || '').trim();
+    if (!targetUid) return;
+    const key = getPrivateChatKey(client.uid, targetUid);
+    sendJson(client, {
+      type: 'private_chat_history',
+      targetUid,
+      messages: (privateChats.get(key) || []).slice(-40)
+    });
+    return;
+  }
+
+  if (msg.type === 'private_chat') {
+    if (!client.uid || !usersByUid.has(client.uid)) {
+      sendJson(client, { type: 'chat_error', msg: '请先建档后再发送私聊！' });
+      return;
+    }
+    const targetUid = String(msg.targetUid || '').trim();
+    const targetRec = usersByUid.get(targetUid);
+    const selfRec = usersByUid.get(client.uid);
+    if (!targetRec || targetUid === client.uid) {
+      sendJson(client, { type: 'chat_error', msg: '对方干员不存在' });
+      return;
+    }
+    const text = sanitizeName(msg.text || '').slice(0, 100);
+    if (!text) return;
+    const entry = {
+      type: 'private_chat',
+      fromUid: selfRec.uid,
+      fromName: selfRec.name,
+      toUid: targetRec.uid,
+      toName: targetRec.name,
+      operatorId: selfRec.operatorId || 'dwolf',
+      text,
+      ts: Date.now()
+    };
+    const key = getPrivateChatKey(selfRec.uid, targetRec.uid);
+    let hist = privateChats.get(key);
+    if (!hist) { hist = []; privateChats.set(key, hist); }
+    hist.push(entry);
+    if (hist.length > 40) hist.shift();
+
+    sendJson(client, entry);
+    const targetClient = onlineByUid.get(targetRec.uid);
+    if (targetClient && targetClient !== client) {
+      sendJson(targetClient, entry);
+    }
     return;
   }
 
@@ -898,13 +1000,26 @@ function handleMessage(client, rawText) {
     if (typeof msg.combatPower === 'number') client.combatPower = msg.combatPower;
     broadcastRoomState(room);
   } else if (msg.type === 'room_chat') {
-    const text = sanitizeName(msg.text || '').slice(0, 80);
+    const text = sanitizeName(msg.text || '').slice(0, 100);
     if (!text) return;
     broadcastRoom(room, {
       type: 'room_chat',
       id: client.id,
       uid: client.uid || '',
       name: client.name,
+      text,
+      ts: Date.now()
+    });
+  } else if (msg.type === 'raid_chat') {
+    const text = sanitizeName(msg.text || '').slice(0, 100);
+    if (!text) return;
+    broadcastRoom(room, {
+      type: 'raid_chat',
+      id: client.id,
+      uid: client.uid || '',
+      name: client.name,
+      scope: msg.scope === 'all' ? 'all' : 'team',
+      teamId: typeof msg.teamId === 'number' ? msg.teamId : 1,
       text,
       ts: Date.now()
     });
@@ -1027,8 +1142,8 @@ const server = http.createServer((req, res) => {
   res.end(JSON.stringify({
     ok: true,
     service: 'DeltaForce-ZeroDam-Cloud-Multiplayer',
-    version: '3.2.0',
-    features: ['rooms', 'public-matchmaking', 'room-chat', 'ready-check', 'unique-callsign', 'friends', 'search', 'team-invite', 'low-latency-sync', 'op-skills-sync', '3d-ping', 'shared-loot-drop'],
+    version: '3.3.0',
+    features: ['rooms', 'public-matchmaking', 'room-chat', 'world-chat', 'private-chat', 'raid-chat', 'ready-check', 'unique-callsign', 'friends', 'search', 'team-invite', 'low-latency-sync', 'op-skills-sync', '3d-ping', 'shared-loot-drop'],
     rooms: rooms.size,
     publicRooms: buildPublicRoomsList().length,
     players: allClients.size,
