@@ -22,12 +22,12 @@ const SOCIAL_DB_PATH = path.join(DATA_DIR, 'social_db.json');
 // Serves the latest APK directly from Render Singapore RAM cache (/api/download-apk) so China players download without VPN!
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://deltaforce-mp-server.onrender.com';
 const APP_VERSION_FALLBACK = {
-  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '66', 10),
-  versionName: process.env.LATEST_VERSION_NAME || '56.0.0',
+  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '67', 10),
+  versionName: process.env.LATEST_VERSION_NAME || '57.0.0',
   downloadUrl: `${PUBLIC_BASE_URL}/api/download-apk`,
   githubApkUrl: process.env.LATEST_APK_URL || 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest/download/DeltaForce-ZeroDam-latest.apk',
   releasePageUrl: 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest',
-  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v56.0 枪械4档品质全链路统一修复：彻底修复人物/首领/物资箱内显示金色拾取变紫色的问题 + 网页端GM发件台补齐【破损(灰)/完好(蓝)/精致(紫)/卓越(金)】4档真实品质并修复邮箱领取后品质降级与六级背包/胸挂ID匹配！',
+  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v57.0 体验全面进化：恢复局内全尺寸舒适按键 + 彻底修复仓库点击枪械3D检视黑屏 + 新增12款三角洲大红(共17大红)且每款均有专属3D模型与独特检视动画(支持仓库&局内检视) + 10套差异化枪械检视动作 + 网页GM邮箱新增【一键发放全部枪皮+刀皮】！',
   autoPopupInstaller: true
 };
 const GM_ADMIN_KEY = String(process.env.GM_ADMIN_KEY || 'DELTA666').trim();
@@ -365,6 +365,8 @@ function sanitizeAttachments(rawList) {
       out.push({ type: 'gun_skin', skinId: String(a.skinId).slice(0, 32), label: String(a.label || a.skinId).slice(0, 48), rarity: 'red' });
     } else if (type === 'knife_skin' && a.skinId) {
       out.push({ type: 'knife_skin', skinId: String(a.skinId).slice(0, 32), label: String(a.label || a.skinId).slice(0, 48), rarity: 'red' });
+    } else if (type === 'all_skins') {
+      out.push({ type: 'all_skins', label: String(a.label || '✨ 全图鉴皮肤大礼包（全部枪皮 + 全部刀皮）').slice(0, 56), rarity: 'red' });
     }
   }
   return out;
@@ -2063,12 +2065,24 @@ function buildGmAdminHtml() {
           <div class="row">
             <select id="sel-red">
               <option value="africa_heart|非洲之心 [绝世大红]|red">💎 非洲之心 [绝世大红]</option>
+              <option value="ocean_tear|海洋之泪 [绝世大红]|red">💧 海洋之泪 [绝世大红]</option>
+              <option value="claudius_bust|克劳迪乌斯半身像 [大红]|red">🗿 克劳迪乌斯半身像 [大红]</option>
+              <option value="quantum_storage|量子存储 [大红]|red">⚛ 量子存储 [大红]</option>
               <option value="mandel|曼德尔砖 [大红]|red">🔮 曼德尔砖 [大红]</option>
+              <option value="musket_replica|滑膛枪展品 [大红]|red">🏺 滑膛枪展品 [大红]</option>
+              <option value="blade_server|刀片服务器 [大红]|red">🖥 刀片服务器 [大红]</option>
+              <option value="sat_dish|军用卫星锅 [大红]|red">🛰 军用卫星锅 [大红]</option>
               <option value="ventilator|复苏呼吸机 [大红]|red">🩺 复苏呼吸机 [大红]</option>
+              <option value="portable_radar|便携军用雷达 [大红]|red">📡 便携军用雷达 [大红]</option>
+              <option value="mbt_model|主战坦克模型 [大红]|red">🛡 主战坦克模型 [大红]</option>
+              <option value="flight_recorder|航空黑匣子 [大红]|red">📟 航空黑匣子 [大红]</option>
+              <option value="mil_drone|军用侦察无人机 [大红]|red">🛸 军用侦察无人机 [大红]</option>
+              <option value="golden_gazelle|黄金瞪羚 [大红]|red">🦌 黄金瞪羚 [大红]</option>
               <option value="shell|军用炮弹 [大红]|red">💣 军用炮弹 [大红]</option>
+              <option value="rolex_watch|机械腕表·绿水鬼 [红]|red">⏱ 机械腕表·绿水鬼 [红]</option>
               <option value="saeed_watch|赛伊德的怀表 [红]|red">⌚ 赛伊德的怀表 [红]</option>
               <option value="battery|高能燃料电池 [金]|gold">🔋 高能燃料电池 [金]</option>
-              <option value="gpu|军工显卡 [金]|gold">🖥 军工显卡 [金]</option>
+              <option value="gpu|军工显卡 [金]|gold">💾 军工显卡 [金]</option>
               <option value="goldbar|纯金金条 [金]|gold">🪙 纯金金条 [金]</option>
             </select>
             <input type="number" id="red-count" value="1" min="1" max="10" style="flex:0.35;" />
@@ -2148,6 +2162,9 @@ function buildGmAdminHtml() {
               <option value="shadow_edge|影锋 · 暗影苦无 [典藏红]">🔪 影锋 · 暗影苦无 [典藏红]</option>
             </select>
             <button class="btn gold sm" onclick="addSkin('knife_skin','sel-knifeskin')">➕ 加入刀皮</button>
+          </div>
+          <div class="row" style="margin-top:10px;">
+            <button class="btn red" style="width:100%;padding:10px;font-size:13.5px;" onclick="addAllSkinsPack()">🎁 一键添加【全图鉴所有枪皮 + 所有刀皮】大礼包</button>
           </div>
         </div>
       </div>
@@ -2230,6 +2247,12 @@ function addSkin(type, selId) {
   const [skinId, name] = document.getElementById(selId).value.split('|');
   cart.push({ type, skinId, label: (type === 'knife_skin' ? '🔪 刀皮：' : '✨ 枪皮：') + name, rarity: 'red' });
   renderCart();
+}
+function addAllSkinsPack() {
+  if (!cart.some(c => c.type === 'all_skins')) {
+    cart.push({ type: 'all_skins', label: '✨ 全图鉴皮肤大礼包（全部60款枪皮 + 全部近战刀皮）', rarity: 'red' });
+    renderCart();
+  }
 }
 function showToast(ok, msg) {
   const t = document.getElementById('toast');
