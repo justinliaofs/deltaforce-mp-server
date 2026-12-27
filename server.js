@@ -22,12 +22,12 @@ const SOCIAL_DB_PATH = path.join(DATA_DIR, 'social_db.json');
 // Serves the latest APK directly from Render Singapore RAM cache (/api/download-apk) so China players download without VPN!
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://deltaforce-mp-server.onrender.com';
 const APP_VERSION_FALLBACK = {
-  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '70', 10),
-  versionName: process.env.LATEST_VERSION_NAME || '60.0.0',
+  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '71', 10),
+  versionName: process.env.LATEST_VERSION_NAME || '61.0.0',
   downloadUrl: `${PUBLIC_BASE_URL}/api/download-apk`,
   githubApkUrl: process.env.LATEST_APK_URL || 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest/download/DeltaForce-ZeroDam-latest.apk',
   releasePageUrl: 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest',
-  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v60.0 全新原创品牌升级《猎隼行动》(FALCON OPS)：全新定制装甲猎隼高清图标 + 四字原创游戏名《猎隼行动》 + 全面重构全部 6 大战区、7 名干员代号与语音、6 大首领、7 款近战刀皮、全套大红收集品、战术基地、信用币体系及云端发奖台！',
+  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v61.0 干员建模外观修复 & 低端机极限帧率/联机流畅度大优化：①修复局内所有队友/敌方干员/人机建模雷同问题，赤霄/疾风/白鸽/苍瞳/幽码/震岳/铁壁 7 大干员专属3D外观与头顶/小队标识100%还原；②大厅单人/组队全程清晰展示穿戴干员与3D小队外观；③新增【极速(低端机专享)/流畅(默认)/均衡/高清】4档画质+自动动态分辨率+GPU零重排HUD+自适应30Hz/增量同步联机内核，低端机也能丝滑稳帧！',
   autoPopupInstaller: true
 };
 const GM_ADMIN_KEY = String(process.env.GM_ADMIN_KEY || 'DELTA666').trim();
