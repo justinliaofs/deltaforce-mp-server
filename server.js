@@ -18,18 +18,87 @@ const MAX_ROOM_PLAYERS = 6;
 const DATA_DIR = path.join(__dirname, 'data');
 const SOCIAL_DB_PATH = path.join(DATA_DIR, 'social_db.json');
 
-// ================= APP AUTO-UPDATE VERSION REGISTRY =================
-// Automatically checks GitHub Releases (with 5-min cache) + Render Env overrides so older APKs auto-popup newer APKs!
+// ================= APP AUTO-UPDATE VERSION REGISTRY + CHINA-FAST APK PROXY =================
+// Serves the latest APK directly from Render Singapore RAM cache (/api/download-apk) so China players download without VPN!
+const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://deltaforce-mp-server.onrender.com';
 const APP_VERSION_FALLBACK = {
-  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '58', 10),
-  versionName: process.env.LATEST_VERSION_NAME || '48.0.0',
-  downloadUrl: process.env.LATEST_APK_URL || 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest/download/DeltaForce-ZeroDam-latest.apk',
+  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '59', 10),
+  versionName: process.env.LATEST_VERSION_NAME || '49.0.0',
+  downloadUrl: `${PUBLIC_BASE_URL}/api/download-apk`,
+  githubApkUrl: process.env.LATEST_APK_URL || 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest/download/DeltaForce-ZeroDam-latest.apk',
   releasePageUrl: 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest',
-  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v48.0：7大干员美术级全套1:1专属建模重做（哑光军规质感）+ 全7把刀具原画级精雕 + 刀光/顿帧/砍墙火花强打击感！',
+  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v49.0：国内直连高速应用内自动下载更新 + 10秒硬控真人匹配 + 三角洲写实PBR干员建模重制（精细面部/贴图/战术持枪姿态）！',
   autoPopupInstaller: true
 };
 let cachedLatestApp = Object.assign({}, APP_VERSION_FALLBACK);
 let lastGhCheckTs = 0;
+let cachedApkBuf = null;
+let cachedApkVersionCode = 0;
+let apkFetchInFlight = null;
+
+function downloadBufferFollowRedirects(targetUrl, maxHops, cb) {
+  let hops = 0;
+  function step(u) {
+    if (hops++ > maxHops) return cb(new Error('Too many redirects'));
+    let parsed;
+    try { parsed = new URL(u); } catch (e) { return cb(e); }
+    const mod = parsed.protocol === 'http:' ? http : https;
+    const req = mod.get({
+      hostname: parsed.hostname,
+      port: parsed.port || (parsed.protocol === 'http:' ? 80 : 443),
+      path: parsed.pathname + parsed.search,
+      headers: { 'User-Agent': 'DeltaForce-ZeroDam-Proxy/3.6' },
+      timeout: 25000
+    }, (res) => {
+      if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+        res.resume();
+        const nextUrl = res.headers.location.startsWith('http')
+          ? res.headers.location
+          : new URL(res.headers.location, u).toString();
+        return step(nextUrl);
+      }
+      if (res.statusCode !== 200) {
+        res.resume();
+        return cb(new Error('Upstream HTTP ' + res.statusCode));
+      }
+      const chunks = [];
+      let total = 0;
+      res.on('data', c => {
+        total += c.length;
+        if (total > 25 * 1024 * 1024) { req.destroy(); return cb(new Error('APK too large')); }
+        chunks.push(c);
+      });
+      res.on('end', () => cb(null, Buffer.concat(chunks)));
+    });
+    req.on('error', cb);
+    req.on('timeout', () => { try { req.destroy(); } catch (e) {} cb(new Error('Upstream timeout')); });
+  }
+  step(targetUrl);
+}
+
+function getLatestApkBuffer(cb) {
+  const wantCode = cachedLatestApp.versionCode || 59;
+  if (cachedApkBuf && cachedApkVersionCode === wantCode) {
+    return cb(null, cachedApkBuf);
+  }
+  if (apkFetchInFlight) {
+    apkFetchInFlight.push(cb);
+    return;
+  }
+  apkFetchInFlight = [cb];
+  const srcUrl = cachedLatestApp.githubApkUrl || APP_VERSION_FALLBACK.githubApkUrl;
+  console.log(`[APK-PROXY] Caching v${cachedLatestApp.versionName} APK from ${srcUrl}`);
+  downloadBufferFollowRedirects(srcUrl, 6, (err, buf) => {
+    const waiters = apkFetchInFlight || [];
+    apkFetchInFlight = null;
+    if (!err && buf && buf.length > 100000) {
+      cachedApkBuf = buf;
+      cachedApkVersionCode = wantCode;
+      console.log(`[APK-PROXY] Cached APK in RAM (${buf.length} bytes) for China direct download!`);
+    }
+    waiters.forEach(fn => { try { fn(err, buf); } catch (e) {} });
+  });
+}
 
 function refreshGithubLatestRelease(force) {
   const now = Date.now();
@@ -38,7 +107,7 @@ function refreshGithubLatestRelease(force) {
   const req = https.get({
     hostname: 'api.github.com',
     path: '/repos/justinliaofs/deltaforce-mp-server/releases/latest',
-    headers: { 'User-Agent': 'DeltaForce-ZeroDam-Server/3.5', 'Accept': 'application/vnd.github+json' },
+    headers: { 'User-Agent': 'DeltaForce-ZeroDam-Server/3.6', 'Accept': 'application/vnd.github+json' },
     timeout: 6000
   }, (res) => {
     if (res.statusCode !== 200) { res.resume(); return; }
@@ -50,7 +119,6 @@ function refreshGithubLatestRelease(force) {
         if (!rel || !rel.tag_name) return;
         const assets = Array.isArray(rel.assets) ? rel.assets : [];
         const apkAsset = assets.find(a => a && typeof a.name === 'string' && a.name.toLowerCase().endsWith('.apk'));
-        // Parse versionCode from tag like "v47.0-57" or body "versionCode: 58"
         let vc = APP_VERSION_FALLBACK.versionCode;
         const tagMatch = String(rel.tag_name).match(/-(\d+)$/);
         const bodyMatch = String(rel.body || '').match(/versionCode\s*[:=]\s*(\d+)/i);
@@ -58,14 +126,17 @@ function refreshGithubLatestRelease(force) {
         else if (bodyMatch) vc = parseInt(bodyMatch[1], 10);
         const vn = String(rel.tag_name).replace(/^v/i, '').replace(/-\d+$/, '');
         if (vc >= APP_VERSION_FALLBACK.versionCode) {
+          const prevVc = cachedLatestApp.versionCode;
           cachedLatestApp = {
             versionCode: vc,
             versionName: vn || APP_VERSION_FALLBACK.versionName,
-            downloadUrl: (apkAsset && apkAsset.browser_download_url) || APP_VERSION_FALLBACK.downloadUrl,
+            downloadUrl: `${PUBLIC_BASE_URL}/api/download-apk`,
+            githubApkUrl: (apkAsset && apkAsset.browser_download_url) || APP_VERSION_FALLBACK.githubApkUrl,
             releasePageUrl: rel.html_url || APP_VERSION_FALLBACK.releasePageUrl,
             releaseNotes: (rel.body || APP_VERSION_FALLBACK.releaseNotes).slice(0, 260),
             autoPopupInstaller: true
           };
+          if (vc !== prevVc) { cachedApkBuf = null; cachedApkVersionCode = 0; }
           console.log(`[UPDATE] Synced GitHub Release: v${cachedLatestApp.versionName} (code ${cachedLatestApp.versionCode})`);
         }
       } catch (e) {}
@@ -80,7 +151,8 @@ let nextClientId = 1;
 const allClients = new Map();     // connId -> client
 const rooms = new Map();          // roomCode (6 digits) -> { code, hostId, mode, mapId, mapTheme, clients: Map }
 const mmQueues = new Map();       // "mapId|mapTheme|mode|target" -> MatchmakingQueue
-const MM_WAIT_SECONDS = 10;       // 10s countdown; auto-starts ONLY when full real players matched, else keeps matching!
+const MM_WAIT_SECONDS = 10;       // Hard 10s matchmaking countdown!
+const MM_EXTENDED_AI_SECONDS = 20; // If still not full after extended 10s wait (20s total), auto-deploy with real players + AI fill!
 
 // Global Account & Friends Registry
 const usersByUid = new Map();     // uid -> UserRecord
@@ -720,9 +792,14 @@ function tickMatchmakingQueue(q) {
     return;
   }
   q.elapsedSec += 1;
-  // Rule: Match for 10 seconds -> if full real players matched, auto-start! If NOT full after 10s, keep matching!
+  // Rule: Hard 10-second matchmaking! At 10s, if full real players -> auto-start!
+  // If NOT full at 10s -> continues matching for another 10s window; at 20s auto-deploys with real players + AI fill so solo players never soft-lock!
   if (q.elapsedSec >= MM_WAIT_SECONDS && q.members.size >= q.targetCount) {
     launchMatchmakingQueue(q, 'full_real_players');
+    return;
+  }
+  if (q.elapsedSec >= MM_EXTENDED_AI_SECONDS) {
+    launchMatchmakingQueue(q, 'extended_wait_ai_fill');
     return;
   }
   broadcastMatchmakingStatus(q);
@@ -1514,6 +1591,26 @@ function parseFrames(client) {
 
 const server = http.createServer((req, res) => {
   const urlPath = (req.url || '/').split('?')[0];
+  if (urlPath === '/api/download-apk' || urlPath === '/download-apk') {
+    refreshGithubLatestRelease(false);
+    getLatestApkBuffer((err, buf) => {
+      if (err || !buf) {
+        res.writeHead(502, { 'Content-Type': 'application/json; charset=utf-8', 'Access-Control-Allow-Origin': '*' });
+        res.end(JSON.stringify({ ok: false, error: 'APK cache error: ' + (err ? err.message : 'empty') }));
+        return;
+      }
+      const fname = `DeltaForce-ZeroDam-v${cachedLatestApp.versionName || 'latest'}.apk`;
+      res.writeHead(200, {
+        'Content-Type': 'application/vnd.android.package-archive',
+        'Content-Length': buf.length,
+        'Content-Disposition': `attachment; filename="${fname}"`,
+        'Cache-Control': 'public, max-age=300',
+        'Access-Control-Allow-Origin': '*'
+      });
+      res.end(buf);
+    });
+    return;
+  }
   res.writeHead(200, {
     'Content-Type': 'application/json; charset=utf-8',
     'Access-Control-Allow-Origin': '*'
@@ -1526,8 +1623,8 @@ const server = http.createServer((req, res) => {
   res.end(JSON.stringify({
     ok: true,
     service: 'DeltaForce-ZeroDam-Cloud-Multiplayer',
-    version: '3.5.0',
-    features: ['rooms', 'matchmaking-10s-rival-first', 'multi-spawn-random', 'app-auto-update', 'webrtc-p2p-udp', 'public-matchmaking', 'room-chat', 'world-chat', 'private-chat', 'raid-chat', 'ready-check', 'unique-callsign', 'friends', 'search', 'team-invite', 'low-latency-sync', 'op-skills-sync', '3d-ping', 'shared-loot-drop'],
+    version: '3.6.0',
+    features: ['rooms', 'matchmaking-10s-hard-lock', 'china-apk-proxy', 'multi-spawn-random', 'app-auto-update', 'webrtc-p2p-udp', 'public-matchmaking', 'room-chat', 'world-chat', 'private-chat', 'raid-chat', 'ready-check', 'unique-callsign', 'friends', 'search', 'team-invite', 'low-latency-sync', 'op-skills-sync', '3d-ping', 'shared-loot-drop'],
     rooms: rooms.size,
     matchmakingQueues: mmQueues.size,
     publicRooms: buildPublicRoomsList().length,
