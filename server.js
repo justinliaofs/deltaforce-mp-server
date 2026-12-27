@@ -409,6 +409,8 @@ function broadcastRoomState(room) {
       uid: c.uid || '',
       name: c.name,
       operatorId: c.operatorId || 'dwolf',
+      weaponId: c.weaponId || 'M4A1',
+      gunSkinId: c.gunSkinId || 'default',
       combatPower: c.combatPower || 1520,
       ready: !!c.ready || c.id === room.hostId,
       isHost: c.id === room.hostId
@@ -889,9 +891,12 @@ function handleMessage(client, rawText) {
 
   if (msg.type === 'presence_update') {
     if (msg.operatorId) client.operatorId = String(msg.operatorId);
+    if (msg.weaponId) client.weaponId = String(msg.weaponId);
+    if (msg.gunSkinId) client.gunSkinId = String(msg.gunSkinId);
     if (msg.status === 'raid' || msg.status === 'lobby' || msg.status === 'room') {
       client.status = msg.status;
     }
+    if (client.roomCode && rooms.has(client.roomCode)) broadcastRoomState(rooms.get(client.roomCode));
     if (client.uid && usersByUid.has(client.uid)) {
       const rec = usersByUid.get(client.uid);
       if (msg.operatorId) rec.operatorId = String(msg.operatorId);
@@ -916,6 +921,8 @@ function handleMessage(client, rawText) {
   if (msg.type === 'quick_match') {
     if (!client.uid) client.name = sanitizeName(msg.name || ('特战干员' + client.id)).slice(0, 14);
     client.operatorId = String(msg.operatorId || client.operatorId || 'dwolf');
+    if (msg.weaponId) client.weaponId = String(msg.weaponId);
+    if (msg.gunSkinId) client.gunSkinId = String(msg.gunSkinId);
     if (typeof msg.combatPower === 'number') client.combatPower = msg.combatPower;
     const prefMap = msg.mapId || 'zerodam';
     const prefMode = msg.mode || 'squad';
@@ -959,6 +966,8 @@ function handleMessage(client, rawText) {
   if (msg.type === 'join_room') {
     if (!client.uid) client.name = sanitizeName(msg.name || ('特战干员' + client.id)).slice(0, 14);
     client.operatorId = String(msg.operatorId || client.operatorId || 'dwolf');
+    if (msg.weaponId) client.weaponId = String(msg.weaponId);
+    if (msg.gunSkinId) client.gunSkinId = String(msg.gunSkinId);
     if (typeof msg.combatPower === 'number') client.combatPower = msg.combatPower;
     const code = String(msg.roomCode || '').replace(/\D/g, '').slice(0, 6);
     if (code.length !== 6) {
@@ -997,6 +1006,8 @@ function handleMessage(client, rawText) {
     client.ready = (client.id === room.hostId) ? true : !client.ready;
     if (typeof msg.ready === 'boolean' && client.id !== room.hostId) client.ready = msg.ready;
     if (msg.operatorId) client.operatorId = String(msg.operatorId);
+    if (msg.weaponId) client.weaponId = String(msg.weaponId);
+    if (msg.gunSkinId) client.gunSkinId = String(msg.gunSkinId);
     if (typeof msg.combatPower === 'number') client.combatPower = msg.combatPower;
     broadcastRoomState(room);
   } else if (msg.type === 'room_chat') {
