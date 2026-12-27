@@ -996,6 +996,14 @@ function handleMessage(client, rawText) {
   const room = client.roomCode ? rooms.get(client.roomCode) : null;
   if (!room) return;
 
+  if (msg.type === 'rtc_sig' && msg.to && msg.sig) {
+    const target = room.clients.get(String(msg.to));
+    if (target && target.id !== client.id) {
+      sendJson(target, { type: 'rtc_sig', from: client.id, sig: msg.sig });
+    }
+    return;
+  }
+
   if (msg.type === 'update_room_cfg' && client.id === room.hostId) {
     if (msg.mode) room.mode = msg.mode;
     if (msg.mapId) room.mapId = msg.mapId;
@@ -1153,8 +1161,8 @@ const server = http.createServer((req, res) => {
   res.end(JSON.stringify({
     ok: true,
     service: 'DeltaForce-ZeroDam-Cloud-Multiplayer',
-    version: '3.3.0',
-    features: ['rooms', 'public-matchmaking', 'room-chat', 'world-chat', 'private-chat', 'raid-chat', 'ready-check', 'unique-callsign', 'friends', 'search', 'team-invite', 'low-latency-sync', 'op-skills-sync', '3d-ping', 'shared-loot-drop'],
+    version: '3.4.0',
+    features: ['rooms', 'webrtc-p2p-udp', 'public-matchmaking', 'room-chat', 'world-chat', 'private-chat', 'raid-chat', 'ready-check', 'unique-callsign', 'friends', 'search', 'team-invite', 'low-latency-sync', 'op-skills-sync', '3d-ping', 'shared-loot-drop'],
     rooms: rooms.size,
     publicRooms: buildPublicRoomsList().length,
     players: allClients.size,
