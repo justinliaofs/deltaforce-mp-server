@@ -22,12 +22,12 @@ const SOCIAL_DB_PATH = path.join(DATA_DIR, 'social_db.json');
 // Serves the latest APK directly from Render Singapore RAM cache (/api/download-apk) so China players download without VPN!
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://deltaforce-mp-server.onrender.com';
 const APP_VERSION_FALLBACK = {
-  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '71', 10),
-  versionName: process.env.LATEST_VERSION_NAME || '61.0.0',
+  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '72', 10),
+  versionName: process.env.LATEST_VERSION_NAME || '62.0.0',
   downloadUrl: `${PUBLIC_BASE_URL}/api/download-apk`,
   githubApkUrl: process.env.LATEST_APK_URL || 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest/download/DeltaForce-ZeroDam-latest.apk',
   releasePageUrl: 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest',
-  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v61.0 干员建模外观修复 & 低端机极限帧率/联机流畅度大优化：①修复局内所有队友/敌方干员/人机建模雷同问题，赤霄/疾风/白鸽/苍瞳/幽码/震岳/铁壁 7 大干员专属3D外观与头顶/小队标识100%还原；②大厅单人/组队全程清晰展示穿戴干员与3D小队外观；③新增【极速(低端机专享)/流畅(默认)/均衡/高清】4档画质+自动动态分辨率+GPU零重排HUD+自适应30Hz/增量同步联机内核，低端机也能丝滑稳帧！',
+  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v62.0 真实骨骼特种兵3D模型全面换装 & 命中特效与联机延迟大升级：①引入开源真实人体比例骨骼绑定战术士兵模型(Soldier.glb+1024px真实法线/战损哑光贴图+真人动作捕捉Idle/Walk/Run)，彻底告别塑料圆柱感与贴图人脸，全封闭战术头盔面罩+7大干员专属哑光配色与背部装备；②大幅缩小准星命中叉与3D击中特效面积70%，不再遮挡瞄准；③纯国内高速STUN+开局后自动P2P直连唤醒+防卡顿延迟滤波，彻底解决动辄500~600ms延迟问题！',
   autoPopupInstaller: true
 };
 const GM_ADMIN_KEY = String(process.env.GM_ADMIN_KEY || 'DELTA666').trim();
@@ -1062,6 +1062,10 @@ function handleMessage(client, rawText) {
   let msg;
   try { msg = JSON.parse(rawText); } catch (e) { return; }
 
+  if (msg.type === 'p') {
+    sendJson(client, { type: 'po', t: msg.t || 0, o: onlineByUid.size });
+    return;
+  }
   if (msg.type === 'ping') {
     sendJson(client, { type: 'pong', cts: msg.cts || 0, ts: Date.now(), onlineCount: onlineByUid.size });
     return;
