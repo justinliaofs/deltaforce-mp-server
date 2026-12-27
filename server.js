@@ -1,4 +1,4 @@
-// DeltaForce Zero Dam - Zero-Dependency Cloud Multiplayer + Unique Callsign & Friends Server v3.0
+// Falcon Ops - Zero-Dependency Cloud Multiplayer + Unique Callsign & Friends Server v3.0
 // Supports Render / Railway / Fly.io / Aliyun / Tencent Cloud VPS & Local PC!
 // Usage: node server.js [port]   (or PORT env var on cloud platforms)
 'use strict';
@@ -22,12 +22,12 @@ const SOCIAL_DB_PATH = path.join(DATA_DIR, 'social_db.json');
 // Serves the latest APK directly from Render Singapore RAM cache (/api/download-apk) so China players download without VPN!
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://deltaforce-mp-server.onrender.com';
 const APP_VERSION_FALLBACK = {
-  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '69', 10),
-  versionName: process.env.LATEST_VERSION_NAME || '59.0.0',
+  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '70', 10),
+  versionName: process.env.LATEST_VERSION_NAME || '60.0.0',
   downloadUrl: `${PUBLIC_BASE_URL}/api/download-apk`,
   githubApkUrl: process.env.LATEST_APK_URL || 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest/download/DeltaForce-ZeroDam-latest.apk',
   releasePageUrl: 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest',
-  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v59.0 三角洲背包与武器槽1:1深度还原：全背包/容器/胸挂/口袋/安全箱/仓库格子全部改为标准1:1正方形(彻底解决单格物品拉长变形) + 7大近战刀皮全部替换为纯粹侧视武器略览图(告别AI手部背景图) + 3号武器槽正式改为【手枪槽】(支持G18C/沙漠之鹰) + 三角洲同款点击已装备武器快捷切刀跑刀！',
+  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v60.0 全新原创品牌升级《猎隼行动》(FALCON OPS)：全新定制装甲猎隼高清图标 + 四字原创游戏名《猎隼行动》 + 全面重构全部 6 大战区、7 名干员代号与语音、6 大首领、7 款近战刀皮、全套大红收集品、战术基地、信用币体系及云端发奖台！',
   autoPopupInstaller: true
 };
 const GM_ADMIN_KEY = String(process.env.GM_ADMIN_KEY || 'DELTA666').trim();
@@ -48,7 +48,7 @@ function downloadBufferFollowRedirects(targetUrl, maxHops, cb) {
       hostname: parsed.hostname,
       port: parsed.port || (parsed.protocol === 'http:' ? 80 : 443),
       path: parsed.pathname + parsed.search,
-      headers: { 'User-Agent': 'DeltaForce-ZeroDam-Proxy/3.6' },
+      headers: { 'User-Agent': 'FalconOps-Proxy/3.6' },
       timeout: 25000
     }, (res) => {
       if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
@@ -108,7 +108,7 @@ function refreshGithubLatestRelease(force) {
   const req = https.get({
     hostname: 'api.github.com',
     path: '/repos/justinliaofs/deltaforce-mp-server/releases/latest',
-    headers: { 'User-Agent': 'DeltaForce-ZeroDam-Server/3.6', 'Accept': 'application/vnd.github+json' },
+    headers: { 'User-Agent': 'FalconOps-Server/3.6', 'Accept': 'application/vnd.github+json' },
     timeout: 6000
   }, (res) => {
     if (res.statusCode !== 200) { res.resume(); return; }
@@ -196,7 +196,7 @@ function validateCallsign(name) {
   if (/^\s+$/.test(clean)) {
     return { ok: false, msg: '干员代号不能全为空格！' };
   }
-  const reserved = ['红狼干员01', '地铁特种兵', '特战干员', '房主', '系统', 'admin'];
+  const reserved = ['猎隼干员01', '地铁特种兵', '特战干员', '房主', '系统', 'admin'];
   if (reserved.includes(clean.toLowerCase()) || reserved.includes(clean)) {
     return { ok: false, msg: '不能使用系统默认占位名称，请起一个专属干员代号！' };
   }
@@ -332,7 +332,7 @@ function sanitizeAttachments(rawList) {
     const type = String(a.type || '').trim();
     if (type === 'cash') {
       const amount = Math.max(1, Math.min(999999999, Math.round(Number(a.amount) || 0)));
-      if (amount > 0) out.push({ type: 'cash', amount, label: `哈夫币 Ħ${amount.toLocaleString('en-US')}`, rarity: 'gold' });
+      if (amount > 0) out.push({ type: 'cash', amount, label: `信用币 ₵${amount.toLocaleString('en-US')}`, rarity: 'gold' });
     } else if (type === 'weapon' && a.weaponId) {
       const rawQ = String(a.quality || 'masterwork').trim().toLowerCase();
       const qMap = { masterwork: 'masterwork', excellent: 'masterwork', fine: 'fine', refined: 'fine', intact: 'intact', worn: 'worn', broken: 'worn' };
@@ -391,7 +391,7 @@ function deliverGmMail({ targetName, isAll, sender, title, body, attachments }) 
   const cleanAtts = sanitizeAttachments(attachments);
   const mail = {
     id: makeMailId(),
-    sender: sanitizeName(sender || 'G.T.I. 后勤司令部').slice(0, 24) || 'G.T.I. 后勤司令部',
+    sender: sanitizeName(sender || '猎隼后勤司令部').slice(0, 24) || '猎隼后勤司令部',
     title: sanitizeName(title || '战区物资补给发放').slice(0, 40) || '战区物资补给发放',
     body: String(body || '司令部已将特批战术物资发放至您的邮箱，请查收！').slice(0, 300),
     attachments: cleanAtts,
@@ -1313,7 +1313,7 @@ function handleMessage(client, rawText) {
       social: buildSocialSnapshot(rec.uid),
       mailbox: getPlayerMailboxList(rec.uid, rec.name),
       worldChat: worldChatHistory.slice(-25),
-      msg: `✅ 干员建档成功！欢迎加入 G.T.I.，【${rec.name}】！`
+      msg: `✅ 干员建档成功！欢迎加入 F.S.C.，【${rec.name}】！`
     });
     return;
   }
@@ -1483,7 +1483,7 @@ function handleMessage(client, rawText) {
       return;
     }
 
-    const note = sanitizeName(msg.note || '请求添加你为战友，一起零号大坝摸金！').slice(0, 30);
+    const note = sanitizeName(msg.note || '请求添加你为战友，一起黑水大坝摸金！').slice(0, 30);
     self.outgoingReqs.add(target.uid);
     target.incomingReqs.set(self.uid, {
       fromUid: self.uid,
@@ -1952,7 +1952,7 @@ function buildGmAdminHtml() {
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1" />
-<title>G.T.I. 后勤司令部 · 玩家邮箱物资发放台</title>
+<title>猎隼后勤司令部 · 玩家邮箱物资发放台</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
   body { background: radial-gradient(circle at top, #10242c 0%, #070d13 70%); color: #e8f3f8; min-height: 100vh; padding: 16px; }
@@ -2014,8 +2014,8 @@ function buildGmAdminHtml() {
 <div class="wrap">
   <div class="top">
     <div class="brand">
-      <h1>▲ G.T.I. 后勤司令部 · 玩家邮箱物资发放控制台</h1>
-      <small>《三角洲行动：零号大坝》实时云端发奖 · 在线玩家秒到账 · 离线玩家上线自动进邮箱</small>
+      <h1>▲ 猎隼后勤司令部 · 玩家邮箱物资发放控制台</h1>
+      <small>《猎隼行动》实时云端发奖 · 在线玩家秒到账 · 离线玩家上线自动进邮箱</small>
     </div>
     <div class="stats">
       <div class="stat"><b id="st-online">0</b><span>当前在线</span></div>
@@ -2046,7 +2046,7 @@ function buildGmAdminHtml() {
       <div class="card">
         <h2>2. 选择要发放的物资附件（可自由叠加多件）</h2>
         <div class="tab-btns">
-          <button class="tab-btn active" onclick="switchTab('cash',this)">💰 哈夫币</button>
+          <button class="tab-btn active" onclick="switchTab('cash',this)">💰 信用币</button>
           <button class="tab-btn" onclick="switchTab('red',this)">💎 绝世大红</button>
           <button class="tab-btn" onclick="switchTab('gun',this)">🔫 枪械武器</button>
           <button class="tab-btn" onclick="switchTab('gear',this)">🛡 头甲弹药</button>
@@ -2055,10 +2055,10 @@ function buildGmAdminHtml() {
 
         <div id="pane-cash" class="pane active">
           <div class="row" style="margin-bottom:8px;">
-            <button class="btn gold sm" onclick="addCash(1000000)">+100万 哈夫币</button>
-            <button class="btn gold sm" onclick="addCash(5000000)">+500万 哈夫币</button>
-            <button class="btn gold sm" onclick="addCash(10000000)">+1000万 哈夫币</button>
-            <button class="btn gold sm" onclick="addCash(50000000)">+5000万 哈夫币</button>
+            <button class="btn gold sm" onclick="addCash(1000000)">+100万 信用币</button>
+            <button class="btn gold sm" onclick="addCash(5000000)">+500万 信用币</button>
+            <button class="btn gold sm" onclick="addCash(10000000)">+1000万 信用币</button>
+            <button class="btn gold sm" onclick="addCash(50000000)">+5000万 信用币</button>
           </div>
           <div class="row">
             <input type="number" id="custom-cash" value="2000000" min="1" placeholder="输入自定义金额" />
@@ -2069,11 +2069,11 @@ function buildGmAdminHtml() {
         <div id="pane-red" class="pane">
           <div class="row">
             <select id="sel-red">
-              <option value="africa_heart|非洲之心 [绝世大红]|red">💎 非洲之心 [绝世大红]</option>
-              <option value="ocean_tear|海洋之泪 [绝世大红]|red">💧 海洋之泪 [绝世大红]</option>
-              <option value="claudius_bust|克劳迪乌斯半身像 [大红]|red">🗿 克劳迪乌斯半身像 [大红]</option>
+              <option value="africa_heart|星核蓝钻 [绝世大红]|red">💎 星核蓝钻 [绝世大红]</option>
+              <option value="ocean_tear|沧澜之心 [绝世大红]|red">💧 沧澜之心 [绝世大红]</option>
+              <option value="claudius_bust|古帝金像 [大红]|red">🗿 古帝金像 [大红]</option>
               <option value="quantum_storage|量子存储 [大红]|red">⚛ 量子存储 [大红]</option>
-              <option value="mandel|曼德尔砖 [大红]|red">🔮 曼德尔砖 [大红]</option>
+              <option value="mandel|量子黑匣 [大红]|red">🔮 量子黑匣 [大红]</option>
               <option value="musket_replica|滑膛枪展品 [大红]|red">🏺 滑膛枪展品 [大红]</option>
               <option value="blade_server|刀片服务器 [大红]|red">🖥 刀片服务器 [大红]</option>
               <option value="sat_dish|军用卫星锅 [大红]|red">🛰 军用卫星锅 [大红]</option>
@@ -2082,10 +2082,10 @@ function buildGmAdminHtml() {
               <option value="mbt_model|主战坦克模型 [大红]|red">🛡 主战坦克模型 [大红]</option>
               <option value="flight_recorder|航空黑匣子 [大红]|red">📟 航空黑匣子 [大红]</option>
               <option value="mil_drone|军用侦察无人机 [大红]|red">🛸 军用侦察无人机 [大红]</option>
-              <option value="golden_gazelle|黄金瞪羚 [大红]|red">🦌 黄金瞪羚 [大红]</option>
+              <option value="golden_gazelle|鎏金猎隼雕像 [大红]|red">🦌 鎏金猎隼雕像 [大红]</option>
               <option value="shell|军用炮弹 [大红]|red">💣 军用炮弹 [大红]</option>
               <option value="rolex_watch|机械腕表·绿水鬼 [红]|red">⏱ 机械腕表·绿水鬼 [红]</option>
-              <option value="saeed_watch|赛伊德的怀表 [红]|red">⌚ 赛伊德的怀表 [红]</option>
+              <option value="saeed_watch|督军金怀表 [红]|red">⌚ 督军金怀表 [红]</option>
               <option value="battery|高能燃料电池 [金]|gold">🔋 高能燃料电池 [金]</option>
               <option value="gpu|军工显卡 [金]|gold">💾 军工显卡 [金]</option>
               <option value="goldbar|纯金金条 [金]|gold">🪙 纯金金条 [金]</option>
@@ -2144,8 +2144,8 @@ function buildGmAdminHtml() {
         <div id="pane-skin" class="pane">
           <div class="row">
             <select id="sel-gunskin">
-              <option value="arcade_s2|M250-零度电玩·幻影">🔫 M250-零度电玩·幻影 [至臻红]</option>
-              <option value="mythic_dragon|M4A1-炽焰龙鳞·赤霄">🔫 M4A1-炽焰龙鳞·赤霄 [至臻红]</option>
+              <option value="arcade_s2|M250-星穹脉冲·幻影">🔫 M250-星穹脉冲·幻影 [至臻红]</option>
+              <option value="mythic_dragon|M4A1-炽焰龙鳞·焚天">🔫 M4A1-炽焰龙鳞·焚天 [至臻红]</option>
               <option value="mythic_void|K416-虚空量子·蚀影">🔫 K416-虚空量子·蚀影 [至臻红]</option>
               <option value="mythic_frost|SCAR-H-极寒霜狼·凛冬">🔫 SCAR-H-极寒霜狼·凛冬 [至臻红]</option>
               <option value="mythic_thunder|P90-雷霆宙斯·电弧">🔫 P90-雷霆宙斯·电弧 [至臻红]</option>
@@ -2159,12 +2159,12 @@ function buildGmAdminHtml() {
           </div>
           <div class="row" style="margin-top:8px;">
             <select id="sel-knifeskin">
-              <option value="reforged|重塑 · 至臻重锻 [神铸红]">🔪 重塑 · 至臻重锻 [神铸红]</option>
-              <option value="polaris|北极星 · 量子爪刀 [典藏红]">🔪 北极星 · 量子爪刀 [典藏红]</option>
-              <option value="crimson_owl|赤枭 · 绯红弯刀 [典藏红]">🔪 赤枭 · 绯红弯刀 [典藏红]</option>
-              <option value="mercy|怜悯 · 至臻蝴蝶刀 [至臻金]">🔪 怜悯 · 至臻蝴蝶刀 [至臻金]</option>
-              <option value="blacksea|黑海 · 战术战斧 [典藏红]">🔪 黑海 · 战术战斧 [典藏红]</option>
-              <option value="shadow_edge|影锋 · 暗影苦无 [典藏红]">🔪 影锋 · 暗影苦无 [典藏红]</option>
+              <option value="reforged|星锻 · 量子双刃 [神铸红]">🔪 星锻 · 量子双刃 [神铸红]</option>
+              <option value="polaris|霜狼 · 寒晶爪刀 [典藏红]">🔪 霜狼 · 寒晶爪刀 [典藏红]</option>
+              <option value="crimson_owl|血月 · 炽焰弯刀 [典藏红]">🔪 血月 · 炽焰弯刀 [典藏红]</option>
+              <option value="mercy|金羽 · 典藏蝴蝶刀 [至臻金]">🔪 金羽 · 典藏蝴蝶刀 [至臻金]</option>
+              <option value="blacksea|怒潮 · 破甲战斧 [典藏红]">🔪 怒潮 · 破甲战斧 [典藏红]</option>
+              <option value="shadow_edge|夜枭 · 疾影苦无 [典藏红]">🔪 夜枭 · 疾影苦无 [典藏红]</option>
             </select>
             <button class="btn gold sm" onclick="addSkin('knife_skin','sel-knifeskin')">➕ 加入刀皮</button>
           </div>
@@ -2179,7 +2179,7 @@ function buildGmAdminHtml() {
       <div class="card">
         <h2>3. 邮件内容与待发放附件清单</h2>
         <label>邮件标题</label>
-        <input type="text" id="mail-title" value="【G.T.I. 后勤司令部】特批战备物资补给" />
+        <input type="text" id="mail-title" value="【猎隼后勤司令部】特批战备物资补给" />
         <label>邮件正文</label>
         <textarea id="mail-body" rows="3">特战干员，司令部已为你核发专属战备物资，请及时领取附件并做好潜入准备！</textarea>
         <label>待发放附件（共 <b id="cart-cnt" style="color:#1ef0a3">0</b> 项）：</label>
@@ -2214,7 +2214,7 @@ function renderCart() {
 }
 function removeCart(i) { cart.splice(i, 1); renderCart(); }
 function clearCart() { cart = []; renderCart(); }
-function addCash(n) { if (!n || n <= 0) return; cart.push({ type: 'cash', amount: Math.round(n), label: '💰 哈夫币 Ħ' + Math.round(n).toLocaleString('en-US'), rarity: 'gold' }); renderCart(); }
+function addCash(n) { if (!n || n <= 0) return; cart.push({ type: 'cash', amount: Math.round(n), label: '💰 信用币 ₵' + Math.round(n).toLocaleString('en-US'), rarity: 'gold' }); renderCart(); }
 function addRed() {
   const [valId, name, rarity] = document.getElementById('sel-red').value.split('|');
   const cnt = Math.max(1, Math.min(10, Number(document.getElementById('red-count').value) || 1));
@@ -2393,7 +2393,7 @@ const server = http.createServer((req, res) => {
         res.end(JSON.stringify({ ok: false, error: 'APK cache error: ' + (err ? err.message : 'empty') }));
         return;
       }
-      const fname = `DeltaForce-ZeroDam-v${cachedLatestApp.versionName || 'latest'}.apk`;
+      const fname = `FalconOps-v${cachedLatestApp.versionName || 'latest'}.apk`;
       res.writeHead(200, {
         'Content-Type': 'application/vnd.android.package-archive',
         'Content-Length': buf.length,
@@ -2416,7 +2416,7 @@ const server = http.createServer((req, res) => {
   }
   res.end(JSON.stringify({
     ok: true,
-    service: 'DeltaForce-ZeroDam-Cloud-Multiplayer',
+    service: 'FalconOps-Cloud-Multiplayer',
     version: '4.0.0',
     gmAdminUrl: `${PUBLIC_BASE_URL}/admin`,
     features: ['gm-admin-web', 'in-game-mailbox', 'cross-uninstall-cloud-save', 'rooms', 'matchmaking-10s-total', 'china-apk-proxy', 'multi-spawn-random', 'app-auto-update', 'webrtc-p2p-udp', 'public-matchmaking', 'room-chat', 'world-chat', 'private-chat', 'raid-chat', 'ready-check', 'unique-callsign', 'friends', 'search', 'team-invite', 'low-latency-sync', 'op-skills-sync', '3d-ping', 'shared-loot-drop'],
@@ -2487,7 +2487,7 @@ server.on('upgrade', (req, socket) => {
 server.listen(PORT, '0.0.0.0', () => {
   const ip = getLocalIp();
   console.log('====================================================');
-  console.log('  三角洲行动：零号大坝 - 云端好友 & 多房间联机服 v3.0');
+  console.log('  猎隼行动 - 云端好友 & 多房间联机服 v3.0');
   console.log(`  监听端口: ${PORT} (唯一干员代号 + 好友系统 + 6位房间号)`);
   console.log(`  局域网地址: ws://${ip}:${PORT}`);
   console.log('====================================================');
