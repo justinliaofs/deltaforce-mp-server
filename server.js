@@ -21,11 +21,11 @@ const SOCIAL_DB_PATH = path.join(DATA_DIR, 'social_db.json');
 // ================= APP AUTO-UPDATE VERSION REGISTRY =================
 // Automatically checks GitHub Releases (with 5-min cache) + Render Env overrides so older APKs auto-popup newer APKs!
 const APP_VERSION_FALLBACK = {
-  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '57', 10),
-  versionName: process.env.LATEST_VERSION_NAME || '47.0.0',
+  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '58', 10),
+  versionName: process.env.LATEST_VERSION_NAME || '48.0.0',
   downloadUrl: process.env.LATEST_APK_URL || 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest/download/DeltaForce-ZeroDam-latest.apk',
   releasePageUrl: 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest',
-  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v47.0：10秒真人匹配（先对手后队友）+ 多点随机出生 + 组队显示干员 + 7大干员1:1技能重制 + 自动更新弹窗！',
+  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v48.0：7大干员美术级全套1:1专属建模重做（哑光军规质感）+ 全7把刀具原画级精雕 + 刀光/顿帧/砍墙火花强打击感！',
   autoPopupInstaller: true
 };
 let cachedLatestApp = Object.assign({}, APP_VERSION_FALLBACK);
