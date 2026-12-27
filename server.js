@@ -22,12 +22,12 @@ const SOCIAL_DB_PATH = path.join(DATA_DIR, 'social_db.json');
 // Serves the latest APK directly from Render Singapore RAM cache (/api/download-apk) so China players download without VPN!
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://deltaforce-mp-server.onrender.com';
 const APP_VERSION_FALLBACK = {
-  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '65', 10),
-  versionName: process.env.LATEST_VERSION_NAME || '55.0.0',
+  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '66', 10),
+  versionName: process.env.LATEST_VERSION_NAME || '56.0.0',
   downloadUrl: `${PUBLIC_BASE_URL}/api/download-apk`,
   githubApkUrl: process.env.LATEST_APK_URL || 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest/download/DeltaForce-ZeroDam-latest.apk',
   releasePageUrl: 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest',
-  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v55.0 沉浸感终极打磨更新：撤离点升级体积翻滚绿烟与地面信号弹 + 动态扩散战术准星与爆头/淘汰分级X命中反馈 + 连射枪口余烟 + 横移压弯镜头倾斜 + P2P弱网自动自愈重连 + 联机滑铲/挥刀动作与远端AI倒地动画同步 + 矮屏全弹窗防重叠精调！',
+  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v56.0 枪械4档品质全链路统一修复：彻底修复人物/首领/物资箱内显示金色拾取变紫色的问题 + 网页端GM发件台补齐【破损(灰)/完好(蓝)/精致(紫)/卓越(金)】4档真实品质并修复邮箱领取后品质降级与六级背包/胸挂ID匹配！',
   autoPopupInstaller: true
 };
 const GM_ADMIN_KEY = String(process.env.GM_ADMIN_KEY || 'DELTA666').trim();
@@ -334,13 +334,17 @@ function sanitizeAttachments(rawList) {
       const amount = Math.max(1, Math.min(999999999, Math.round(Number(a.amount) || 0)));
       if (amount > 0) out.push({ type: 'cash', amount, label: `哈夫币 Ħ${amount.toLocaleString('en-US')}`, rarity: 'gold' });
     } else if (type === 'weapon' && a.weaponId) {
+      const rawQ = String(a.quality || 'masterwork').trim().toLowerCase();
+      const qMap = { masterwork: 'masterwork', excellent: 'masterwork', fine: 'fine', refined: 'fine', intact: 'intact', worn: 'worn', broken: 'worn' };
+      const qNorm = qMap[rawQ] || 'intact';
+      const qRarity = qNorm === 'masterwork' ? 'gold' : (qNorm === 'fine' ? 'purple' : (qNorm === 'worn' ? 'common' : 'blue'));
       out.push({
         type: 'weapon',
         weaponId: String(a.weaponId).slice(0, 24),
-        quality: String(a.quality || 'excellent').slice(0, 16),
+        quality: qNorm,
         fullMod: !!a.fullMod,
         label: String(a.label || a.weaponId).slice(0, 48),
-        rarity: a.quality === 'excellent' ? 'gold' : (a.quality === 'refined' ? 'purple' : 'blue')
+        rarity: qRarity
       });
     } else if (type === 'valuable' && a.valId) {
       const count = Math.max(1, Math.min(20, Math.round(Number(a.count) || 1)));
@@ -1981,6 +1985,8 @@ function buildGmAdminHtml() {
   .citem.red { border-left-color: #ff445a; color: #ffd4da; }
   .citem.gold { border-left-color: #ffd45e; color: #ffefc2; }
   .citem.purple { border-left-color: #b77cff; color: #ebd9ff; }
+  .citem.blue { border-left-color: #4da8ff; color: #d6ecff; }
+  .citem.common { border-left-color: #9aa5b1; color: #dce3ea; }
   .citem button { background: none; border: none; color: #ff6b7c; font-size: 16px; cursor: pointer; padding: 0 4px; }
   .toast { margin-top: 10px; padding: 10px 14px; border-radius: 10px; font-size: 13px; font-weight: 700; display: none; }
   .toast.ok { display: block; background: rgba(30,240,163,0.16); border: 1px solid #1ef0a3; color: #8dffcf; }
@@ -2093,10 +2099,11 @@ function buildGmAdminHtml() {
               <option value="M870|M870 霰弹枪">M870 霰弹枪</option>
               <option value="DEAGLE|沙漠之鹰">沙漠之鹰</option>
             </select>
-            <select id="sel-gun-q" style="flex:0.65;">
-              <option value="excellent">卓越品质 (金)</option>
-              <option value="refined">精致品质 (紫)</option>
+            <select id="sel-gun-q" style="flex:0.68;">
+              <option value="masterwork">卓越品质 (金)</option>
+              <option value="fine">精致品质 (紫)</option>
               <option value="intact">完好品质 (蓝)</option>
+              <option value="worn">破损品质 (灰)</option>
             </select>
           </div>
           <label class="check-line"><input type="checkbox" id="chk-fullmod" checked /> 🔧 附带顶级满改配件</label>
@@ -2107,8 +2114,8 @@ function buildGmAdminHtml() {
           <div class="row" style="margin-bottom:8px;">
             <button class="btn red sm" onclick="addGear('helmet',6,'6级 钛合金防弹头盔')">⛑ 6级头盔</button>
             <button class="btn red sm" onclick="addGear('armor',6,'6级 泰坦重型防弹衣')">🛡 6级护甲</button>
-            <button class="btn red sm" onclick="addGear('bag','bag_gt6','6级 重装战术大背包')">🎒 6级大背包</button>
-            <button class="btn red sm" onclick="addGear('rig','rig_gt6','6级 顶级大容量胸挂')">🦺 6级大胸挂</button>
+            <button class="btn red sm" onclick="addGear('bag','bag_heavy','HLS-2 重型背包 (28格)')">🎒 顶级28格大包</button>
+            <button class="btn red sm" onclick="addGear('rig','rig_hurricane','飓风战术胸挂 (20格)')">🦺 顶级20格胸挂</button>
             <button class="btn gold sm" onclick="addAmmo(6,120)">🔥 Lv.6 金弹×120</button>
             <button class="btn ghost sm" onclick="addCons('medkit',5,'军用急救包')">➕ 急救包×5</button>
           </div>
@@ -2196,8 +2203,13 @@ function addGun() {
   const [weaponId, name] = document.getElementById('sel-gun').value.split('|');
   const q = document.getElementById('sel-gun-q').value;
   const fm = document.getElementById('chk-fullmod').checked;
-  const qn = q === 'excellent' ? '卓越' : (q === 'refined' ? '精致' : '完好');
-  cart.push({ type: 'weapon', weaponId, quality: q, fullMod: fm, label: '🔫 ' + name + ' [' + qn + (fm ? '·满改' : '') + ']', rarity: q === 'excellent' ? 'gold' : 'purple' });
+  const qMeta = {
+    masterwork: { n: '卓越', r: 'gold' },
+    fine:       { n: '精致', r: 'purple' },
+    intact:     { n: '完好', r: 'blue' },
+    worn:       { n: '破损', r: 'common' }
+  }[q] || { n: '完好', r: 'blue' };
+  cart.push({ type: 'weapon', weaponId, quality: q, fullMod: fm, label: '🔫 [' + qMeta.n + '] ' + name + (fm ? ' · 满改' : ''), rarity: qMeta.r });
   renderCart();
 }
 function addGear(type, val, label) {
@@ -2210,8 +2222,8 @@ function addCons(kind, count, name) { cart.push({ type: 'consumable', kind, coun
 function addFullSixPack() {
   addGear('helmet', 6, '6级 钛合金防弹头盔');
   addGear('armor', 6, '6级 泰坦重型防弹衣');
-  addGear('bag', 'bag_gt6', '6级 重装战术大背包');
-  addGear('rig', 'rig_gt6', '6级 顶级大容量胸挂');
+  addGear('bag', 'bag_heavy', 'HLS-2 重型背包 (28格)');
+  addGear('rig', 'rig_hurricane', '飓风战术胸挂 (20格)');
   addAmmo(6, 120);
 }
 function addSkin(type, selId) {
