@@ -4,6 +4,7 @@
 'use strict';
 
 const http = require('http');
+const https = require('https');
 const crypto = require('crypto');
 const dgram = require('dgram');
 const os = require('os');
@@ -17,9 +18,69 @@ const MAX_ROOM_PLAYERS = 6;
 const DATA_DIR = path.join(__dirname, 'data');
 const SOCIAL_DB_PATH = path.join(DATA_DIR, 'social_db.json');
 
+// ================= APP AUTO-UPDATE VERSION REGISTRY =================
+// Automatically checks GitHub Releases (with 5-min cache) + Render Env overrides so older APKs auto-popup newer APKs!
+const APP_VERSION_FALLBACK = {
+  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '57', 10),
+  versionName: process.env.LATEST_VERSION_NAME || '47.0.0',
+  downloadUrl: process.env.LATEST_APK_URL || 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest/download/DeltaForce-ZeroDam-latest.apk',
+  releasePageUrl: 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest',
+  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v47.0：10秒真人匹配（先对手后队友）+ 多点随机出生 + 组队显示干员 + 7大干员1:1技能重制 + 自动更新弹窗！',
+  autoPopupInstaller: true
+};
+let cachedLatestApp = Object.assign({}, APP_VERSION_FALLBACK);
+let lastGhCheckTs = 0;
+
+function refreshGithubLatestRelease(force) {
+  const now = Date.now();
+  if (!force && now - lastGhCheckTs < 300000) return;
+  lastGhCheckTs = now;
+  const req = https.get({
+    hostname: 'api.github.com',
+    path: '/repos/justinliaofs/deltaforce-mp-server/releases/latest',
+    headers: { 'User-Agent': 'DeltaForce-ZeroDam-Server/3.5', 'Accept': 'application/vnd.github+json' },
+    timeout: 6000
+  }, (res) => {
+    if (res.statusCode !== 200) { res.resume(); return; }
+    let body = '';
+    res.on('data', chunk => { body += chunk; if (body.length > 256 * 1024) req.destroy(); });
+    res.on('end', () => {
+      try {
+        const rel = JSON.parse(body);
+        if (!rel || !rel.tag_name) return;
+        const assets = Array.isArray(rel.assets) ? rel.assets : [];
+        const apkAsset = assets.find(a => a && typeof a.name === 'string' && a.name.toLowerCase().endsWith('.apk'));
+        // Parse versionCode from tag like "v47.0-57" or body "versionCode: 58"
+        let vc = APP_VERSION_FALLBACK.versionCode;
+        const tagMatch = String(rel.tag_name).match(/-(\d+)$/);
+        const bodyMatch = String(rel.body || '').match(/versionCode\s*[:=]\s*(\d+)/i);
+        if (tagMatch) vc = parseInt(tagMatch[1], 10);
+        else if (bodyMatch) vc = parseInt(bodyMatch[1], 10);
+        const vn = String(rel.tag_name).replace(/^v/i, '').replace(/-\d+$/, '');
+        if (vc >= APP_VERSION_FALLBACK.versionCode) {
+          cachedLatestApp = {
+            versionCode: vc,
+            versionName: vn || APP_VERSION_FALLBACK.versionName,
+            downloadUrl: (apkAsset && apkAsset.browser_download_url) || APP_VERSION_FALLBACK.downloadUrl,
+            releasePageUrl: rel.html_url || APP_VERSION_FALLBACK.releasePageUrl,
+            releaseNotes: (rel.body || APP_VERSION_FALLBACK.releaseNotes).slice(0, 260),
+            autoPopupInstaller: true
+          };
+          console.log(`[UPDATE] Synced GitHub Release: v${cachedLatestApp.versionName} (code ${cachedLatestApp.versionCode})`);
+        }
+      } catch (e) {}
+    });
+  });
+  req.on('error', () => {});
+  req.on('timeout', () => { try { req.destroy(); } catch (e) {} });
+}
+refreshGithubLatestRelease(true);
+
 let nextClientId = 1;
 const allClients = new Map();     // connId -> client
 const rooms = new Map();          // roomCode (6 digits) -> { code, hostId, mode, mapId, mapTheme, clients: Map }
+const mmQueues = new Map();       // "mapId|mapTheme|mode|target" -> MatchmakingQueue
+const MM_WAIT_SECONDS = 10;       // 10s countdown; auto-starts ONLY when full real players matched, else keeps matching!
 
 // Global Account & Friends Registry
 const usersByUid = new Map();     // uid -> UserRecord
@@ -450,6 +511,223 @@ function buildPublicRoomsList() {
   return out.slice(0, 20);
 }
 
+function getRandomizedSpawnOrder(count) {
+  const pool = [0, 1, 2, 3, 4, 5, 6, 7];
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const tmp = pool[i]; pool[i] = pool[j]; pool[j] = tmp;
+  }
+  return pool.slice(0, Math.max(1, count));
+}
+
+// ================= 10s REAL-PLAYER MATCHMAKING (PRIORITY: OPPONENTS FIRST, THEN TEAMMATES!) =================
+function removeClientFromMatchmaking(client, notifyOthers) {
+  if (!client || !client.mmKey) return;
+  const q = mmQueues.get(client.mmKey);
+  client.mmKey = null;
+  client.mmTeamId = 0;
+  if (!q) return;
+  for (let i = 0; i < q.squads.length; i++) {
+    q.squads[i].members = q.squads[i].members.filter(m => m && m.id !== client.id);
+  }
+  q.members.delete(client.id);
+  if (q.members.size === 0) {
+    if (q.timer) { clearInterval(q.timer); q.timer = null; }
+    mmQueues.delete(q.key);
+    return;
+  }
+  if (notifyOthers) broadcastMatchmakingStatus(q);
+}
+
+function getOrCreateMmQueue(mapId, mapTheme, mode, targetCount) {
+  const isSolo = (mode === 'solo');
+  const cleanTarget = isSolo
+    ? Math.max(2, Math.min(6, Number(targetCount) || 2))
+    : Math.max(2, Math.min(6, Number(targetCount) || 6));
+  const key = `${mapId}|${mapTheme}|${isSolo ? 'solo' : 'squad'}|${cleanTarget}`;
+  let q = mmQueues.get(key);
+  if (!q) {
+    const squadCap = isSolo ? 1 : 3;
+    const numSquads = isSolo ? Math.max(2, cleanTarget) : 2;
+    const squads = [];
+    for (let s = 1; s <= numSquads; s++) squads.push({ teamId: s, cap: squadCap, members: [] });
+    q = {
+      key,
+      mapId,
+      mapTheme,
+      mode: isSolo ? 'solo' : 'squad',
+      targetCount: cleanTarget,
+      maxCount: numSquads * squadCap,
+      createdAt: Date.now(),
+      elapsedSec: 0,
+      squads,
+      members: new Map(),
+      timer: null
+    };
+    q.timer = setInterval(() => tickMatchmakingQueue(q), 1000);
+    mmQueues.set(key, q);
+  }
+  return q;
+}
+
+// Strict Priority Assignment: 1) Put into EMPTY opposing squad first (先对手!), 2) Once opponents exist, fill teammates (后队友!)
+function assignPartyToMmQueue(q, partyClients) {
+  const pLen = partyClients.length;
+  // Pass 1: Prefer completely empty squad so new players become RIVALS (先对手!)
+  let chosen = q.squads.find(sq => sq.members.length === 0 && sq.cap >= pLen);
+  // Pass 2: Otherwise pick squad with fewest members that can fit the party (后队友!)
+  if (!chosen) {
+    const eligible = q.squads
+      .filter(sq => (sq.cap - sq.members.length) >= pLen)
+      .sort((a, b) => a.members.length - b.members.length);
+    chosen = eligible[0] || null;
+  }
+  if (!chosen) return null;
+  partyClients.forEach(c => {
+    chosen.members.push(c);
+    q.members.set(c.id, c);
+    c.mmKey = q.key;
+    c.mmTeamId = chosen.teamId;
+  });
+  return chosen.teamId;
+}
+
+function broadcastMatchmakingStatus(q) {
+  if (!q) return;
+  const realCount = q.members.size;
+  const countdownSec = Math.max(0, MM_WAIT_SECONDS - q.elapsedSec);
+  const activeSquads = q.squads.filter(sq => sq.members.length > 0).length;
+  const waitingMore = q.elapsedSec >= MM_WAIT_SECONDS && realCount < q.targetCount;
+  for (const c of q.members.values()) {
+    const mySq = q.squads.find(sq => sq.teamId === c.mmTeamId);
+    const teammateCount = mySq ? mySq.members.length : 1;
+    const enemyCount = Math.max(0, realCount - teammateCount);
+    const squadPreview = mySq ? mySq.members.map(m => ({
+      id: m.id,
+      uid: m.uid || '',
+      name: m.name,
+      operatorId: m.operatorId || 'dwolf',
+      isSelf: m.id === c.id
+    })) : [];
+    sendJson(c, {
+      type: 'mm_status',
+      mapId: q.mapId,
+      mapTheme: q.mapTheme,
+      mode: q.mode,
+      elapsedSec: q.elapsedSec,
+      countdownSec,
+      realCount,
+      targetCount: q.targetCount,
+      rivalSquads: activeSquads,
+      myTeamId: c.mmTeamId || 1,
+      teammateCount,
+      enemyCount,
+      waitingMore,
+      squadPreview
+    });
+  }
+}
+
+function launchMatchmakingQueue(q, reason) {
+  if (!q || q.members.size === 0) return;
+  if (q.timer) { clearInterval(q.timer); q.timer = null; }
+  mmQueues.delete(q.key);
+
+  const code = generateRoomCode();
+  const participants = Array.from(q.members.values()).filter(c => c && c.socket && !c.socket.destroyed);
+  if (!participants.length) return;
+
+  // Assign distinct randomized spawn points per squad!
+  const usedTeamIds = [];
+  participants.forEach(c => {
+    const tid = c.mmTeamId || 1;
+    if (!usedTeamIds.includes(tid)) usedTeamIds.push(tid);
+  });
+  const spawnOrder = getRandomizedSpawnOrder(Math.max(2, usedTeamIds.length));
+  const teamSpawnMap = {};
+  usedTeamIds.forEach((tid, idx) => { teamSpawnMap[tid] = spawnOrder[idx % spawnOrder.length]; });
+
+  // Move all matched participants into a fresh unified match room so WebRTC P2P UDP + state sync work seamlessly!
+  const hostClient = participants[0];
+  const matchRoom = {
+    code,
+    hostId: hostClient.id,
+    mode: q.mode,
+    mapId: q.mapId,
+    mapTheme: q.mapTheme,
+    isPublic: false,
+    inMatch: true,
+    createdAt: Date.now(),
+    clients: new Map()
+  };
+  rooms.set(code, matchRoom);
+
+  const playersPayload = [];
+  participants.forEach(c => {
+    // Detach cleanly from any old lobby room without kicking others
+    if (c.roomCode && rooms.has(c.roomCode) && c.roomCode !== code) {
+      leaveCurrentRoom(c);
+    }
+    const tid = c.mmTeamId || 1;
+    c.mmKey = null;
+    c.roomCode = code;
+    c.status = 'raid';
+    c.ready = true;
+    matchRoom.clients.set(c.id, c);
+    sendJson(c, {
+      type: 'welcome',
+      id: c.id,
+      isHost: c.id === matchRoom.hostId,
+      roomCode: code,
+      mode: q.mode,
+      mapId: q.mapId,
+      mapTheme: q.mapTheme,
+      isPublic: false
+    });
+    if (c.uid) notifyFriendsPresence(c.uid);
+    playersPayload.push({
+      id: c.id,
+      uid: c.uid || '',
+      name: c.name,
+      operatorId: c.operatorId || 'dwolf',
+      weaponId: c.weaponId || 'M4A1',
+      gunSkinId: c.gunSkinId || 'default',
+      teamId: tid,
+      spawnIdx: teamSpawnMap[tid]
+    });
+  });
+
+  broadcastRoomState(matchRoom);
+  const seed = Math.floor(Math.random() * 900000) + 100000;
+  const botCount = 14;
+  console.log(`[MM-LAUNCH ${code}] (${reason}) ${q.mapId}/${q.mapTheme}/${q.mode} realPlayers=${playersPayload.length} squads=${usedTeamIds.length} spawns=${JSON.stringify(teamSpawnMap)}`);
+  broadcastRoom(matchRoom, {
+    type: 'match_start',
+    roomCode: code,
+    seed,
+    botCount,
+    mapId: q.mapId,
+    mapTheme: q.mapTheme,
+    gameMode: q.mode,
+    matchmade: true,
+    players: playersPayload
+  });
+}
+
+function tickMatchmakingQueue(q) {
+  if (!mmQueues.has(q.key)) {
+    if (q.timer) { clearInterval(q.timer); q.timer = null; }
+    return;
+  }
+  q.elapsedSec += 1;
+  // Rule: Match for 10 seconds -> if full real players matched, auto-start! If NOT full after 10s, keep matching!
+  if (q.elapsedSec >= MM_WAIT_SECONDS && q.members.size >= q.targetCount) {
+    launchMatchmakingQueue(q, 'full_real_players');
+    return;
+  }
+  broadcastMatchmakingStatus(q);
+}
+
 function leaveCurrentRoom(client) {
   if (!client.roomCode) return;
   const room = rooms.get(client.roomCode);
@@ -566,7 +844,8 @@ function handleMessage(client, rawText) {
       uid: rec.uid,
       name: rec.name,
       social: buildSocialSnapshot(rec.uid),
-      worldChat: worldChatHistory.slice(-25)
+      worldChat: worldChatHistory.slice(-25),
+      latestApp: cachedLatestApp
     });
     return;
   }
@@ -908,6 +1187,71 @@ function handleMessage(client, rawText) {
     return;
   }
 
+  // ===== 2.8 REAL-PLAYER 10s MATCHMAKING (先对手后队友 · 满真人自动开局 · 多出生点随机出生) =====
+  if (msg.type === 'mm_join') {
+    if (!client.uid) client.name = sanitizeName(msg.name || ('特战干员' + client.id)).slice(0, 14);
+    client.operatorId = String(msg.operatorId || client.operatorId || 'dwolf');
+    if (msg.weaponId) client.weaponId = String(msg.weaponId);
+    if (msg.gunSkinId) client.gunSkinId = String(msg.gunSkinId);
+    if (typeof msg.combatPower === 'number') client.combatPower = msg.combatPower;
+
+    const mapId = String(msg.mapId || 'zerodam');
+    const mapTheme = String(msg.mapTheme || 'normal');
+    const mode = msg.mode === 'solo' ? 'solo' : 'squad';
+    const targetCount = Number(msg.targetCount) || (mode === 'solo' ? 2 : 6);
+
+    // Gather pre-formed lobby squadmates if client is squad leader in a lobby room!
+    let party = [client];
+    if (client.roomCode && rooms.has(client.roomCode)) {
+      const lobbyRoom = rooms.get(client.roomCode);
+      if (lobbyRoom && !lobbyRoom.inMatch && lobbyRoom.clients.size > 1) {
+        if (lobbyRoom.hostId !== client.id) {
+          sendJson(client, { type: 'error', msg: '只有小队队长可以发起行动匹配！' });
+          return;
+        }
+        party = Array.from(lobbyRoom.clients.values()).slice(0, 3);
+      }
+    }
+    party.forEach(c => removeClientFromMatchmaking(c, true));
+
+    const q = getOrCreateMmQueue(mapId, mapTheme, mode, targetCount);
+    const assignedTeam = assignPartyToMmQueue(q, party);
+    if (!assignedTeam) {
+      // Queue full -> start existing queue if full, or open a new overflow queue
+      sendJson(client, { type: 'error', msg: '当前队列即将开局，请稍候 1 秒重试匹配！' });
+      return;
+    }
+    broadcastMatchmakingStatus(q);
+    // If queue already passed 10s and just became full, auto-launch immediately!
+    if (q.elapsedSec >= MM_WAIT_SECONDS && q.members.size >= q.targetCount) {
+      launchMatchmakingQueue(q, 'full_after_10s');
+    }
+    return;
+  }
+
+  if (msg.type === 'mm_cancel') {
+    const q = client.mmKey ? mmQueues.get(client.mmKey) : null;
+    if (q && client.roomCode && rooms.has(client.roomCode)) {
+      const lobbyRoom = rooms.get(client.roomCode);
+      for (const m of lobbyRoom.clients.values()) {
+        removeClientFromMatchmaking(m, false);
+        sendJson(m, { type: 'mm_cancelled', by: client.name });
+      }
+      if (mmQueues.has(q.key)) broadcastMatchmakingStatus(q);
+    } else {
+      removeClientFromMatchmaking(client, true);
+      sendJson(client, { type: 'mm_cancelled', by: client.name });
+    }
+    return;
+  }
+
+  if (msg.type === 'mm_force_start') {
+    const q = client.mmKey ? mmQueues.get(client.mmKey) : null;
+    if (!q) return;
+    launchMatchmakingQueue(q, 'manual_ai_fill');
+    return;
+  }
+
   // ===== 3. MULTIPLAYER ROOMS (PUBLIC MATCHMAKING + 6-DIGIT CODE + ROOM CHAT + READY) =====
   if (msg.type === 'list_public_rooms') {
     sendJson(client, {
@@ -1050,17 +1394,31 @@ function handleMessage(client, rawText) {
   } else if (msg.type === 'start_match') {
     if (client.id !== room.hostId) return;
     room.inMatch = true;
+    const gameMode = msg.gameMode || room.mode || 'squad';
+    const spawnOrder = getRandomizedSpawnOrder(Math.max(2, room.clients.size));
     const players = [];
+    let pIdx = 0;
     for (const c of room.clients.values()) {
       c.status = 'raid';
       if (c.uid) notifyFriendsPresence(c.uid);
-      players.push({ id: c.id, uid: c.uid || '', name: c.name, operatorId: c.operatorId || 'dwolf' });
+      const tid = (gameMode === 'solo') ? (pIdx + 1) : 1;
+      const sIdx = (gameMode === 'solo') ? spawnOrder[pIdx % spawnOrder.length] : spawnOrder[0];
+      players.push({
+        id: c.id,
+        uid: c.uid || '',
+        name: c.name,
+        operatorId: c.operatorId || 'dwolf',
+        weaponId: c.weaponId || 'M4A1',
+        gunSkinId: c.gunSkinId || 'default',
+        teamId: tid,
+        spawnIdx: sIdx
+      });
+      pIdx++;
     }
     const seed = msg.seed || (Math.floor(Math.random() * 900000) + 100000);
     const botCount = typeof msg.botCount === 'number' ? msg.botCount : 12;
     const mapId = msg.mapId || room.mapId || 'zerodam';
     const mapTheme = msg.mapTheme || room.mapTheme || 'normal';
-    const gameMode = msg.gameMode || room.mode || 'squad';
     console.log(`[MATCH ${room.code}] ${mapId}/${mapTheme}/${gameMode} players=${players.length} bots=${botCount} seed=${seed}`);
     broadcastRoom(room, { type: 'match_start', roomCode: room.code, seed, botCount, mapId, mapTheme, gameMode, players });
   } else if (
@@ -1071,6 +1429,7 @@ function handleMessage(client, rawText) {
     msg.type === 'vehicle_sync' ||
     msg.type === 'fire' ||
     msg.type === 'op_skill' ||
+    msg.type === 'op_skill_hit' ||
     msg.type === 'ping_marker' ||
     msg.type === 'loot_drop' ||
     msg.type === 'player_extract' ||
@@ -1154,20 +1513,28 @@ function parseFrames(client) {
 }
 
 const server = http.createServer((req, res) => {
+  const urlPath = (req.url || '/').split('?')[0];
   res.writeHead(200, {
     'Content-Type': 'application/json; charset=utf-8',
     'Access-Control-Allow-Origin': '*'
   });
+  if (urlPath === '/api/version' || urlPath === '/version') {
+    refreshGithubLatestRelease(false);
+    res.end(JSON.stringify(Object.assign({ ok: true, serverTime: Date.now() }, cachedLatestApp)));
+    return;
+  }
   res.end(JSON.stringify({
     ok: true,
     service: 'DeltaForce-ZeroDam-Cloud-Multiplayer',
-    version: '3.4.0',
-    features: ['rooms', 'webrtc-p2p-udp', 'public-matchmaking', 'room-chat', 'world-chat', 'private-chat', 'raid-chat', 'ready-check', 'unique-callsign', 'friends', 'search', 'team-invite', 'low-latency-sync', 'op-skills-sync', '3d-ping', 'shared-loot-drop'],
+    version: '3.5.0',
+    features: ['rooms', 'matchmaking-10s-rival-first', 'multi-spawn-random', 'app-auto-update', 'webrtc-p2p-udp', 'public-matchmaking', 'room-chat', 'world-chat', 'private-chat', 'raid-chat', 'ready-check', 'unique-callsign', 'friends', 'search', 'team-invite', 'low-latency-sync', 'op-skills-sync', '3d-ping', 'shared-loot-drop'],
     rooms: rooms.size,
+    matchmakingQueues: mmQueues.size,
     publicRooms: buildPublicRoomsList().length,
     players: allClients.size,
     onlineOperators: onlineByUid.size,
-    registeredUsers: usersByUid.size
+    registeredUsers: usersByUid.size,
+    latestApp: cachedLatestApp
   }));
 });
 
@@ -1209,6 +1576,7 @@ server.on('upgrade', (req, socket) => {
     if (!allClients.has(id)) return;
     allClients.delete(id);
     client.status = 'offline';
+    removeClientFromMatchmaking(client, true);
     leaveCurrentRoom(client);
     if (client.uid && onlineByUid.get(client.uid) === client) {
       onlineByUid.delete(client.uid);
