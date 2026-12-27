@@ -1,0 +1,9 @@
+{
+  "name": "peace-elite-br-server",
+  "version": "1.0.0",
+  "description": "Standalone zero-dependency WebSocket & LAN discovery multiplayer server for PeaceEliteBR APK",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  }
+}
