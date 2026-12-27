@@ -22,12 +22,12 @@ const SOCIAL_DB_PATH = path.join(DATA_DIR, 'social_db.json');
 // Serves the latest APK directly from Render Singapore RAM cache (/api/download-apk) so China players download without VPN!
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://deltaforce-mp-server.onrender.com';
 const APP_VERSION_FALLBACK = {
-  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '60', 10),
-  versionName: process.env.LATEST_VERSION_NAME || '50.0.0',
+  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '61', 10),
+  versionName: process.env.LATEST_VERSION_NAME || '51.0.0',
   downloadUrl: `${PUBLIC_BASE_URL}/api/download-apk`,
   githubApkUrl: process.env.LATEST_APK_URL || 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest/download/DeltaForce-ZeroDam-latest.apk',
   releasePageUrl: 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest',
-  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v50.0 视效与建模史诗重制：彻底修复大厅舞台残留地图内Bug + 匹配严格总计10秒 + 体积云雾烟雾弹 + 全地图建筑/沙袋/植被/集装箱/物资箱/枪械/干员PBR高清精修！',
+  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v51.0 全面体验与物理大修：防误触260ms智能拖动 + 全图视野预加载 + 纯国内STUN低延迟P2P(30-40ms) + 机密/绝密拟人AI + 全首领5倍血/1.5倍伤/20%全身命中 + 全地图可打碎窗户 + 彻底修复翻墙穿墙/建模闪烁/缺碰撞 + 移除空投！',
   autoPopupInstaller: true
 };
 let cachedLatestApp = Object.assign({}, APP_VERSION_FALLBACK);
@@ -1621,7 +1621,7 @@ const server = http.createServer((req, res) => {
   res.end(JSON.stringify({
     ok: true,
     service: 'DeltaForce-ZeroDam-Cloud-Multiplayer',
-    version: '3.7.0',
+    version: '3.8.0',
     features: ['rooms', 'matchmaking-10s-total', 'china-apk-proxy', 'multi-spawn-random', 'app-auto-update', 'webrtc-p2p-udp', 'public-matchmaking', 'room-chat', 'world-chat', 'private-chat', 'raid-chat', 'ready-check', 'unique-callsign', 'friends', 'search', 'team-invite', 'low-latency-sync', 'op-skills-sync', '3d-ping', 'shared-loot-drop'],
     rooms: rooms.size,
     matchmakingQueues: mmQueues.size,
