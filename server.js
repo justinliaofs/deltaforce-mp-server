@@ -22,12 +22,12 @@ const SOCIAL_DB_PATH = path.join(DATA_DIR, 'social_db.json');
 // Serves the latest APK directly from Render Singapore RAM cache (/api/download-apk) so China players download without VPN!
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://deltaforce-mp-server.onrender.com';
 const APP_VERSION_FALLBACK = {
-  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '59', 10),
-  versionName: process.env.LATEST_VERSION_NAME || '49.0.0',
+  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '60', 10),
+  versionName: process.env.LATEST_VERSION_NAME || '50.0.0',
   downloadUrl: `${PUBLIC_BASE_URL}/api/download-apk`,
   githubApkUrl: process.env.LATEST_APK_URL || 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest/download/DeltaForce-ZeroDam-latest.apk',
   releasePageUrl: 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest',
-  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v49.0：国内直连高速应用内自动下载更新 + 10秒硬控真人匹配 + 三角洲写实PBR干员建模重制（精细面部/贴图/战术持枪姿态）！',
+  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v50.0 视效与建模史诗重制：彻底修复大厅舞台残留地图内Bug + 匹配严格总计10秒 + 体积云雾烟雾弹 + 全地图建筑/沙袋/植被/集装箱/物资箱/枪械/干员PBR高清精修！',
   autoPopupInstaller: true
 };
 let cachedLatestApp = Object.assign({}, APP_VERSION_FALLBACK);
@@ -151,8 +151,7 @@ let nextClientId = 1;
 const allClients = new Map();     // connId -> client
 const rooms = new Map();          // roomCode (6 digits) -> { code, hostId, mode, mapId, mapTheme, clients: Map }
 const mmQueues = new Map();       // "mapId|mapTheme|mode|target" -> MatchmakingQueue
-const MM_WAIT_SECONDS = 10;       // Hard 10s matchmaking countdown!
-const MM_EXTENDED_AI_SECONDS = 20; // If still not full after extended 10s wait (20s total), auto-deploy with real players + AI fill!
+const MM_WAIT_SECONDS = 10;       // Strictly 10 seconds TOTAL matchmaking window!
 
 // Global Account & Friends Registry
 const usersByUid = new Map();     // uid -> UserRecord
@@ -669,7 +668,7 @@ function broadcastMatchmakingStatus(q) {
   const realCount = q.members.size;
   const countdownSec = Math.max(0, MM_WAIT_SECONDS - q.elapsedSec);
   const activeSquads = q.squads.filter(sq => sq.members.length > 0).length;
-  const waitingMore = q.elapsedSec >= MM_WAIT_SECONDS && realCount < q.targetCount;
+  const waitingMore = false;
   for (const c of q.members.values()) {
     const mySq = q.squads.find(sq => sq.teamId === c.mmTeamId);
     const teammateCount = mySq ? mySq.members.length : 1;
@@ -792,14 +791,13 @@ function tickMatchmakingQueue(q) {
     return;
   }
   q.elapsedSec += 1;
-  // Rule: Hard 10-second matchmaking! At 10s, if full real players -> auto-start!
-  // If NOT full at 10s -> continues matching for another 10s window; at 20s auto-deploys with real players + AI fill so solo players never soft-lock!
-  if (q.elapsedSec >= MM_WAIT_SECONDS && q.members.size >= q.targetCount) {
+  // Rule: Strictly 10 seconds TOTAL! Launch immediately if full real players match; at 10s launch immediately with matched real players + AI fill!
+  if (q.members.size >= q.targetCount) {
     launchMatchmakingQueue(q, 'full_real_players');
     return;
   }
-  if (q.elapsedSec >= MM_EXTENDED_AI_SECONDS) {
-    launchMatchmakingQueue(q, 'extended_wait_ai_fill');
+  if (q.elapsedSec >= MM_WAIT_SECONDS) {
+    launchMatchmakingQueue(q, 'ten_second_total');
     return;
   }
   broadcastMatchmakingStatus(q);
@@ -1299,9 +1297,9 @@ function handleMessage(client, rawText) {
       return;
     }
     broadcastMatchmakingStatus(q);
-    // If queue already passed 10s and just became full, auto-launch immediately!
-    if (q.elapsedSec >= MM_WAIT_SECONDS && q.members.size >= q.targetCount) {
-      launchMatchmakingQueue(q, 'full_after_10s');
+    // If queue just became full, auto-launch immediately!
+    if (q.members.size >= q.targetCount) {
+      launchMatchmakingQueue(q, 'full_real_players');
     }
     return;
   }
@@ -1623,8 +1621,8 @@ const server = http.createServer((req, res) => {
   res.end(JSON.stringify({
     ok: true,
     service: 'DeltaForce-ZeroDam-Cloud-Multiplayer',
-    version: '3.6.0',
-    features: ['rooms', 'matchmaking-10s-hard-lock', 'china-apk-proxy', 'multi-spawn-random', 'app-auto-update', 'webrtc-p2p-udp', 'public-matchmaking', 'room-chat', 'world-chat', 'private-chat', 'raid-chat', 'ready-check', 'unique-callsign', 'friends', 'search', 'team-invite', 'low-latency-sync', 'op-skills-sync', '3d-ping', 'shared-loot-drop'],
+    version: '3.7.0',
+    features: ['rooms', 'matchmaking-10s-total', 'china-apk-proxy', 'multi-spawn-random', 'app-auto-update', 'webrtc-p2p-udp', 'public-matchmaking', 'room-chat', 'world-chat', 'private-chat', 'raid-chat', 'ready-check', 'unique-callsign', 'friends', 'search', 'team-invite', 'low-latency-sync', 'op-skills-sync', '3d-ping', 'shared-loot-drop'],
     rooms: rooms.size,
     matchmakingQueues: mmQueues.size,
     publicRooms: buildPublicRoomsList().length,
