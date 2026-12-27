@@ -22,12 +22,12 @@ const SOCIAL_DB_PATH = path.join(DATA_DIR, 'social_db.json');
 // Serves the latest APK directly from Render Singapore RAM cache (/api/download-apk) so China players download without VPN!
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://deltaforce-mp-server.onrender.com';
 const APP_VERSION_FALLBACK = {
-  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '68', 10),
-  versionName: process.env.LATEST_VERSION_NAME || '58.0.0',
+  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '69', 10),
+  versionName: process.env.LATEST_VERSION_NAME || '59.0.0',
   downloadUrl: `${PUBLIC_BASE_URL}/api/download-apk`,
   githubApkUrl: process.env.LATEST_APK_URL || 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest/download/DeltaForce-ZeroDam-latest.apk',
   releasePageUrl: 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest',
-  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v58.0 极致流畅与联机丝滑升级：彻底修复全人物面部朝侧边Bug + 修复局内间歇性卡顿(小地图静态缓存+阴影/遮挡降频+零GC抖动) + 彻底修复联机人物闪烁与瞬移(单调序号去重+P2P零重复中继+平滑防过冲插值+多STUN直连降延迟) + 特战干员新增总览阅览页！',
+  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v59.0 三角洲背包与武器槽1:1深度还原：全背包/容器/胸挂/口袋/安全箱/仓库格子全部改为标准1:1正方形(彻底解决单格物品拉长变形) + 7大近战刀皮全部替换为纯粹侧视武器略览图(告别AI手部背景图) + 3号武器槽正式改为【手枪槽】(支持G18C/沙漠之鹰) + 三角洲同款点击已装备武器快捷切刀跑刀！',
   autoPopupInstaller: true
 };
 const GM_ADMIN_KEY = String(process.env.GM_ADMIN_KEY || 'DELTA666').trim();
