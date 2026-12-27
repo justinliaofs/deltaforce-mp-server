@@ -22,12 +22,12 @@ const SOCIAL_DB_PATH = path.join(DATA_DIR, 'social_db.json');
 // Serves the latest APK directly from Render Singapore RAM cache (/api/download-apk) so China players download without VPN!
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://deltaforce-mp-server.onrender.com';
 const APP_VERSION_FALLBACK = {
-  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '67', 10),
-  versionName: process.env.LATEST_VERSION_NAME || '57.0.0',
+  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '68', 10),
+  versionName: process.env.LATEST_VERSION_NAME || '58.0.0',
   downloadUrl: `${PUBLIC_BASE_URL}/api/download-apk`,
   githubApkUrl: process.env.LATEST_APK_URL || 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest/download/DeltaForce-ZeroDam-latest.apk',
   releasePageUrl: 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest',
-  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v57.0 体验全面进化：恢复局内全尺寸舒适按键 + 彻底修复仓库点击枪械3D检视黑屏 + 新增12款三角洲大红(共17大红)且每款均有专属3D模型与独特检视动画(支持仓库&局内检视) + 10套差异化枪械检视动作 + 网页GM邮箱新增【一键发放全部枪皮+刀皮】！',
+  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v58.0 极致流畅与联机丝滑升级：彻底修复全人物面部朝侧边Bug + 修复局内间歇性卡顿(小地图静态缓存+阴影/遮挡降频+零GC抖动) + 彻底修复联机人物闪烁与瞬移(单调序号去重+P2P零重复中继+平滑防过冲插值+多STUN直连降延迟) + 特战干员新增总览阅览页！',
   autoPopupInstaller: true
 };
 const GM_ADMIN_KEY = String(process.env.GM_ADMIN_KEY || 'DELTA666').trim();
@@ -501,12 +501,15 @@ function broadcastRoom(room, obj, excludeId) {
   }
 }
 
-function broadcastRoomRaw(room, rawText, excludeId) {
+function broadcastRoomRaw(room, rawText, excludeId, skipIds) {
   if (!room) return;
-  const frame = encodeWsFrame(rawText);
+  const skipSet = (Array.isArray(skipIds) && skipIds.length) ? new Set(skipIds) : null;
+  let frame = null;
   for (const c of room.clients.values()) {
     if (excludeId && c.id === excludeId) continue;
+    if (skipSet && skipSet.has(c.id)) continue;
     if (!c.socket.destroyed) {
+      if (!frame) frame = encodeWsFrame(rawText);
       try { c.socket.write(frame); } catch (e) {}
     }
   }
@@ -1857,6 +1860,7 @@ function handleMessage(client, rawText) {
     msg.type === 'bot_sync' ||
     msg.type === 'vehicle_sync' ||
     msg.type === 'fire' ||
+    msg.type === 'melee' ||
     msg.type === 'op_skill' ||
     msg.type === 'op_skill_hit' ||
     msg.type === 'ping_marker' ||
@@ -1879,6 +1883,7 @@ function handleMessage(client, rawText) {
       msg.type === 'bot_sync' ||
       msg.type === 'vehicle_sync' ||
       msg.type === 'fire' ||
+      msg.type === 'melee' ||
       msg.type === 'op_skill' ||
       msg.type === 'loot_drop' ||
       msg.type === 'player_extract' ||
@@ -1886,7 +1891,7 @@ function handleMessage(client, rawText) {
       msg.type === 'throw' ||
       msg.type === 'glass_break'
     ) ? client.id : null;
-    broadcastRoomRaw(room, rawText, excludeSender);
+    broadcastRoomRaw(room, rawText, excludeSender, msg._skip);
   }
 }
 
