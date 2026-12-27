@@ -22,12 +22,12 @@ const SOCIAL_DB_PATH = path.join(DATA_DIR, 'social_db.json');
 // Serves the latest APK directly from Render Singapore RAM cache (/api/download-apk) so China players download without VPN!
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://deltaforce-mp-server.onrender.com';
 const APP_VERSION_FALLBACK = {
-  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '72', 10),
-  versionName: process.env.LATEST_VERSION_NAME || '62.0.0',
+  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '73', 10),
+  versionName: process.env.LATEST_VERSION_NAME || '63.0.0',
   downloadUrl: `${PUBLIC_BASE_URL}/api/download-apk`,
   githubApkUrl: process.env.LATEST_APK_URL || 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest/download/DeltaForce-ZeroDam-latest.apk',
   releasePageUrl: 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest',
-  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v62.0 真实骨骼特种兵3D模型全面换装 & 命中特效与联机延迟大升级：①引入开源真实人体比例骨骼绑定战术士兵模型(Soldier.glb+1024px真实法线/战损哑光贴图+真人动作捕捉Idle/Walk/Run)，彻底告别塑料圆柱感与贴图人脸，全封闭战术头盔面罩+7大干员专属哑光配色与背部装备；②大幅缩小准星命中叉与3D击中特效面积70%，不再遮挡瞄准；③纯国内高速STUN+开局后自动P2P直连唤醒+防卡顿延迟滤波，彻底解决动辄500~600ms延迟问题！',
+  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v63.0 回档原版特战干员模型 & 面部正前方朝向校准 & 默认最高画质：①回档至经典原版7大特战干员3D模型(彻底移除外部GLB怪胎模型)，精准校准所有干员/队友/人机面部贴图朝向正前方(-Z)，不再侧头歪脸；②默认画面品质恢复为【高清·最高画质】(支持极速/流畅/均衡/高清自由切换)；③完整保留v62.0紧凑14px准星命中反馈与纯国内高速STUN+开局P2P直连低延迟优化！',
   autoPopupInstaller: true
 };
 const GM_ADMIN_KEY = String(process.env.GM_ADMIN_KEY || 'DELTA666').trim();
