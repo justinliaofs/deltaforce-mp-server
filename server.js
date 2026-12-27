@@ -22,14 +22,15 @@ const SOCIAL_DB_PATH = path.join(DATA_DIR, 'social_db.json');
 // Serves the latest APK directly from Render Singapore RAM cache (/api/download-apk) so China players download without VPN!
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://deltaforce-mp-server.onrender.com';
 const APP_VERSION_FALLBACK = {
-  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '61', 10),
-  versionName: process.env.LATEST_VERSION_NAME || '51.0.0',
+  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '62', 10),
+  versionName: process.env.LATEST_VERSION_NAME || '52.0.0',
   downloadUrl: `${PUBLIC_BASE_URL}/api/download-apk`,
   githubApkUrl: process.env.LATEST_APK_URL || 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest/download/DeltaForce-ZeroDam-latest.apk',
   releasePageUrl: 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest',
-  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v51.0 全面体验与物理大修：防误触260ms智能拖动 + 全图视野预加载 + 纯国内STUN低延迟P2P(30-40ms) + 机密/绝密拟人AI + 全首领5倍血/1.5倍伤/20%全身命中 + 全地图可打碎窗户 + 彻底修复翻墙穿墙/建模闪烁/缺碰撞 + 移除空投！',
+  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v52.0 邮箱与跨卸载永生存档大更新：顶部栏新增【📬 邮箱系统】 + 网页端GM按玩家名实时发物资 + 跨卸载云端自动存档恢复 + 本机文件导出/导入备份！',
   autoPopupInstaller: true
 };
+const GM_ADMIN_KEY = String(process.env.GM_ADMIN_KEY || 'DELTA666').trim();
 let cachedLatestApp = Object.assign({}, APP_VERSION_FALLBACK);
 let lastGhCheckTs = 0;
 let cachedApkBuf = null;
@@ -153,10 +154,16 @@ const rooms = new Map();          // roomCode (6 digits) -> { code, hostId, mode
 const mmQueues = new Map();       // "mapId|mapTheme|mode|target" -> MatchmakingQueue
 const MM_WAIT_SECONDS = 10;       // Strictly 10 seconds TOTAL matchmaking window!
 
-// Global Account & Friends Registry
-const usersByUid = new Map();     // uid -> UserRecord
-const uidByNameLower = new Map(); // nameLower -> uid
-const onlineByUid = new Map();    // uid -> client
+// Global Account, Cloud Save, Device Anchor & Mail Registry
+const usersByUid = new Map();        // uid -> UserRecord
+const uidByNameLower = new Map();    // nameLower -> uid
+const uidByDeviceId = new Map();     // androidDeviceId -> uid (survives APK uninstall & reinstall!)
+const onlineByUid = new Map();       // uid -> client
+const cloudSavesByUid = new Map();   // uid -> { uid, name, deviceId, updatedAt, data }
+const mailboxesByName = new Map();   // nameLower -> [MailItem]
+const globalBroadcastMails = [];     // last 30 server-wide GM gift mails
+const claimedGlobalByUid = new Map();// uid -> Set(mailId)
+const gmDispatchLog = [];            // last 50 GM mail dispatches
 
 // Global & Private Chat History (in-memory ring buffers)
 const worldChatHistory = [];      // last 40 world lobby messages
@@ -235,8 +242,37 @@ function loadSocialDb() {
       }
       usersByUid.set(rec.uid, rec);
       uidByNameLower.set(rec.nameLower, rec.uid);
+      if (u.deviceId) {
+        rec.deviceId = String(u.deviceId);
+        uidByDeviceId.set(rec.deviceId, rec.uid);
+      }
     }
-    console.log(`[DB] Loaded ${usersByUid.size} registered operators from social_db.json`);
+    if (parsed.cloudSaves && typeof parsed.cloudSaves === 'object') {
+      Object.keys(parsed.cloudSaves).forEach(uid => {
+        const s = parsed.cloudSaves[uid];
+        if (s && s.data) {
+          cloudSavesByUid.set(String(uid), s);
+          if (s.deviceId) uidByDeviceId.set(String(s.deviceId), String(uid));
+        }
+      });
+    }
+    if (parsed.mailboxes && typeof parsed.mailboxes === 'object') {
+      Object.keys(parsed.mailboxes).forEach(k => {
+        if (Array.isArray(parsed.mailboxes[k])) mailboxesByName.set(k.toLowerCase(), parsed.mailboxes[k].slice(-60));
+      });
+    }
+    if (Array.isArray(parsed.globalMails)) {
+      globalBroadcastMails.push(...parsed.globalMails.slice(-30));
+    }
+    if (parsed.claimedGlobal && typeof parsed.claimedGlobal === 'object') {
+      Object.keys(parsed.claimedGlobal).forEach(uid => {
+        if (Array.isArray(parsed.claimedGlobal[uid])) claimedGlobalByUid.set(String(uid), new Set(parsed.claimedGlobal[uid]));
+      });
+    }
+    if (Array.isArray(parsed.gmLog)) {
+      gmDispatchLog.push(...parsed.gmLog.slice(-50));
+    }
+    console.log(`[DB] Loaded ${usersByUid.size} operators, ${cloudSavesByUid.size} cloud saves, ${mailboxesByName.size} mailboxes`);
   } catch (e) {
     console.log('[DB] Skip load:', e.message);
   }
@@ -253,6 +289,7 @@ function scheduleSaveDb() {
         users.push({
           uid: u.uid,
           name: u.name,
+          deviceId: u.deviceId || '',
           operatorId: u.operatorId,
           level: u.level,
           extracts: u.extracts,
@@ -263,9 +300,138 @@ function scheduleSaveDb() {
           outgoingReqs: Array.from(u.outgoingReqs)
         });
       }
-      fs.writeFileSync(SOCIAL_DB_PATH, JSON.stringify({ updatedAt: Date.now(), users }), 'utf8');
+      const cloudSaves = {};
+      for (const [k, v] of cloudSavesByUid.entries()) cloudSaves[k] = v;
+      const mailboxes = {};
+      for (const [k, v] of mailboxesByName.entries()) mailboxes[k] = v.slice(-60);
+      const claimedGlobal = {};
+      for (const [k, v] of claimedGlobalByUid.entries()) claimedGlobal[k] = Array.from(v).slice(-60);
+      fs.writeFileSync(SOCIAL_DB_PATH, JSON.stringify({
+        updatedAt: Date.now(),
+        users,
+        cloudSaves,
+        mailboxes,
+        globalMails: globalBroadcastMails.slice(-30),
+        claimedGlobal,
+        gmLog: gmDispatchLog.slice(-50)
+      }), 'utf8');
     } catch (e) {}
   }, 1500);
+}
+
+// ================= MAILBOX & CLOUD SAVE HELPERS =================
+function makeMailId() {
+  return 'MAIL-' + Date.now().toString(36).toUpperCase() + '-' + Math.floor(1000 + Math.random() * 9000);
+}
+
+function sanitizeAttachments(rawList) {
+  if (!Array.isArray(rawList)) return [];
+  const out = [];
+  for (const a of rawList.slice(0, 24)) {
+    if (!a || typeof a !== 'object') continue;
+    const type = String(a.type || '').trim();
+    if (type === 'cash') {
+      const amount = Math.max(1, Math.min(999999999, Math.round(Number(a.amount) || 0)));
+      if (amount > 0) out.push({ type: 'cash', amount, label: `哈夫币 Ħ${amount.toLocaleString('en-US')}`, rarity: 'gold' });
+    } else if (type === 'weapon' && a.weaponId) {
+      out.push({
+        type: 'weapon',
+        weaponId: String(a.weaponId).slice(0, 24),
+        quality: String(a.quality || 'excellent').slice(0, 16),
+        fullMod: !!a.fullMod,
+        label: String(a.label || a.weaponId).slice(0, 48),
+        rarity: a.quality === 'excellent' ? 'gold' : (a.quality === 'refined' ? 'purple' : 'blue')
+      });
+    } else if (type === 'valuable' && a.valId) {
+      const count = Math.max(1, Math.min(20, Math.round(Number(a.count) || 1)));
+      out.push({ type: 'valuable', valId: String(a.valId).slice(0, 32), count, label: String(a.label || a.valId).slice(0, 48), rarity: String(a.rarity || 'red') });
+    } else if ((type === 'armor' || type === 'helmet') && a.level) {
+      const level = Math.max(1, Math.min(6, Math.round(Number(a.level) || 6)));
+      out.push({ type, level, label: String(a.label || `${level}级${type === 'armor' ? '防弹衣' : '头盔'}`).slice(0, 48), rarity: level >= 6 ? 'red' : (level >= 5 ? 'gold' : 'purple') });
+    } else if (type === 'bag' || type === 'rig') {
+      out.push({ type, itemId: String(a.itemId || (type === 'bag' ? 'bag_gt6' : 'rig_gt6')).slice(0, 24), label: String(a.label || (type === 'bag' ? '顶级重装背包' : '顶级战术胸挂')).slice(0, 48), rarity: 'red' });
+    } else if (type === 'ammo') {
+      const tier = Math.max(1, Math.min(6, Math.round(Number(a.tier) || 6)));
+      const qty = Math.max(10, Math.min(300, Math.round(Number(a.qty) || 120)));
+      out.push({ type: 'ammo', tier, qty, label: String(a.label || `Lv.${tier} 穿甲弹 ×${qty}`).slice(0, 48), rarity: tier >= 6 ? 'red' : (tier >= 5 ? 'gold' : 'purple') });
+    } else if (type === 'consumable' && a.kind) {
+      const count = Math.max(1, Math.min(20, Math.round(Number(a.count) || 3)));
+      out.push({ type: 'consumable', kind: String(a.kind).slice(0, 16), count, label: String(a.label || a.kind).slice(0, 48), rarity: 'blue' });
+    } else if (type === 'gun_skin' && a.skinId) {
+      out.push({ type: 'gun_skin', skinId: String(a.skinId).slice(0, 32), label: String(a.label || a.skinId).slice(0, 48), rarity: 'red' });
+    } else if (type === 'knife_skin' && a.skinId) {
+      out.push({ type: 'knife_skin', skinId: String(a.skinId).slice(0, 32), label: String(a.label || a.skinId).slice(0, 48), rarity: 'red' });
+    }
+  }
+  return out;
+}
+
+function getPlayerMailboxList(uid, name) {
+  const lower = sanitizeName(name || '').toLowerCase();
+  const personal = lower ? (mailboxesByName.get(lower) || []) : [];
+  const claimedG = claimedGlobalByUid.get(String(uid || '')) || new Set();
+  const merged = [];
+  for (const gm of globalBroadcastMails) {
+    merged.push(Object.assign({}, gm, { claimed: claimedG.has(gm.id), isGlobal: true }));
+  }
+  for (const pm of personal) {
+    merged.push(Object.assign({}, pm, { isGlobal: false }));
+  }
+  merged.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+  return merged.slice(0, 60);
+}
+
+function deliverGmMail({ targetName, isAll, sender, title, body, attachments }) {
+  const cleanAtts = sanitizeAttachments(attachments);
+  const mail = {
+    id: makeMailId(),
+    sender: sanitizeName(sender || 'G.T.I. 后勤司令部').slice(0, 24) || 'G.T.I. 后勤司令部',
+    title: sanitizeName(title || '战区物资补给发放').slice(0, 40) || '战区物资补给发放',
+    body: String(body || '司令部已将特批战术物资发放至您的邮箱，请查收！').slice(0, 300),
+    attachments: cleanAtts,
+    ts: Date.now(),
+    claimed: false
+  };
+
+  let pushedOnline = 0;
+  let targetLabel = '全服所有干员 (ALL)';
+  if (isAll) {
+    globalBroadcastMails.push(mail);
+    while (globalBroadcastMails.length > 30) globalBroadcastMails.shift();
+    for (const [uid, c] of onlineByUid.entries()) {
+      if (c && c.socket && !c.socket.destroyed) {
+        sendJson(c, { type: 'mail_new', mail: Object.assign({}, mail, { isGlobal: true, claimed: false }) });
+        pushedOnline++;
+      }
+    }
+  } else {
+    const cleanTarget = sanitizeName(targetName || '');
+    if (!cleanTarget) return { ok: false, error: '请输入目标玩家名字（或勾选全服发放）！' };
+    const lower = cleanTarget.toLowerCase();
+    targetLabel = cleanTarget;
+    let box = mailboxesByName.get(lower);
+    if (!box) { box = []; mailboxesByName.set(lower, box); }
+    box.push(mail);
+    if (box.length > 60) box.splice(0, box.length - 60);
+    const uid = uidByNameLower.get(lower);
+    if (uid && onlineByUid.has(uid)) {
+      const c = onlineByUid.get(uid);
+      sendJson(c, { type: 'mail_new', mail: Object.assign({}, mail, { isGlobal: false, claimed: false }) });
+      pushedOnline = 1;
+    }
+  }
+
+  gmDispatchLog.unshift({
+    id: mail.id,
+    target: targetLabel,
+    title: mail.title,
+    attSummary: cleanAtts.map(a => a.label).join('、') || '纯文本通知',
+    pushedOnline,
+    ts: mail.ts
+  });
+  if (gmDispatchLog.length > 50) gmDispatchLog.length = 50;
+  scheduleSaveDb();
+  return { ok: true, mail, pushedOnline, target: targetLabel };
 }
 
 loadSocialDb();
@@ -514,6 +680,13 @@ function bindClientAccount(client, uid, cleanName, meta) {
     rec.lastSeen = Date.now();
   }
 
+  if (meta && meta.deviceId) {
+    const dev = String(meta.deviceId).trim().slice(0, 64);
+    if (dev) {
+      rec.deviceId = dev;
+      uidByDeviceId.set(dev, uid);
+    }
+  }
   if (meta && Array.isArray(meta.localFriends)) {
     mergeLocalFriends(rec, meta.localFriends);
   }
@@ -885,12 +1058,41 @@ function handleMessage(client, rawText) {
     return;
   }
 
-  // ===== 1. ACCOUNT AUTH & UNIQUE CALLSIGN REGISTRATION =====
+  // ===== 1. ACCOUNT AUTH, DEVICE AUTO-RECOVERY & UNIQUE CALLSIGN REGISTRATION =====
   if (msg.type === 'auth_hello') {
     const uid = String(msg.uid || '').trim().slice(0, 32);
     const rawName = sanitizeName(msg.name || '');
+    const deviceId = String(msg.deviceId || '').trim().slice(0, 64);
+    const localUpdatedAt = Number(msg.localUpdatedAt) || 0;
+
+    // AUTO-RECOVERY AFTER APK UNINSTALL & REINSTALL via persistent Android Device Anchor ID!
+    if ((!rawName || !uid) && deviceId && uidByDeviceId.has(deviceId)) {
+      const boundUid = uidByDeviceId.get(deviceId);
+      const boundRec = usersByUid.get(boundUid);
+      if (boundRec) {
+        const rec = bindClientAccount(client, boundRec.uid, boundRec.name, Object.assign({}, msg, { deviceId }));
+        const saved = cloudSavesByUid.get(rec.uid) || null;
+        console.log(`[AUTO-RECOVER] Restored ${rec.name} (${rec.uid}) via deviceId after reinstall!`);
+        sendJson(client, {
+          type: 'auth_result',
+          ok: true,
+          needRegister: false,
+          autoRecovered: true,
+          uid: rec.uid,
+          name: rec.name,
+          social: buildSocialSnapshot(rec.uid),
+          mailbox: getPlayerMailboxList(rec.uid, rec.name),
+          cloudSave: saved ? saved.data : null,
+          cloudSaveUpdatedAt: saved ? saved.updatedAt : 0,
+          worldChat: worldChatHistory.slice(-25),
+          latestApp: cachedLatestApp
+        });
+        return;
+      }
+    }
+
     if (!uid || !rawName) {
-      sendJson(client, { type: 'auth_result', ok: true, needRegister: true, onlineCount: onlineByUid.size });
+      sendJson(client, { type: 'auth_result', ok: true, needRegister: true, onlineCount: onlineByUid.size, latestApp: cachedLatestApp });
       return;
     }
     const v = validateCallsign(rawName);
@@ -901,16 +1103,39 @@ function handleMessage(client, rawText) {
     const lower = v.clean.toLowerCase();
     const ownerUid = uidByNameLower.get(lower);
     if (ownerUid && ownerUid !== uid) {
+      // If same deviceId owns this name (reinstalled with fresh local UID), seamlessly bind to original account!
+      const ownerRec = usersByUid.get(ownerUid);
+      if (deviceId && ownerRec && ownerRec.deviceId === deviceId) {
+        const rec = bindClientAccount(client, ownerRec.uid, ownerRec.name, Object.assign({}, msg, { deviceId }));
+        const saved = cloudSavesByUid.get(rec.uid) || null;
+        sendJson(client, {
+          type: 'auth_result',
+          ok: true,
+          needRegister: false,
+          autoRecovered: true,
+          uid: rec.uid,
+          name: rec.name,
+          social: buildSocialSnapshot(rec.uid),
+          mailbox: getPlayerMailboxList(rec.uid, rec.name),
+          cloudSave: saved ? saved.data : null,
+          cloudSaveUpdatedAt: saved ? saved.updatedAt : 0,
+          worldChat: worldChatHistory.slice(-25),
+          latestApp: cachedLatestApp
+        });
+        return;
+      }
       sendJson(client, {
         type: 'auth_result',
         ok: false,
         needRegister: true,
         reason: 'duplicate',
-        msg: `干员代号【${v.clean}】已被其他玩家注册，请重新设定唯一代号！`
+        msg: `干员代号【${v.clean}】已被其他玩家注册，请重新设定唯一代号或点击恢复原存档！`
       });
       return;
     }
-    const rec = bindClientAccount(client, uid, v.clean, msg);
+    const rec = bindClientAccount(client, uid, v.clean, Object.assign({}, msg, { deviceId }));
+    const saved = cloudSavesByUid.get(rec.uid) || null;
+    const sendCloudSave = (saved && saved.data && (saved.updatedAt > localUpdatedAt + 2000 || localUpdatedAt <= 0)) ? saved.data : null;
     console.log(`[AUTH] ${rec.name} (${rec.uid}) online. Users: ${usersByUid.size}, Online: ${onlineByUid.size}`);
     sendJson(client, {
       type: 'auth_result',
@@ -919,14 +1144,136 @@ function handleMessage(client, rawText) {
       uid: rec.uid,
       name: rec.name,
       social: buildSocialSnapshot(rec.uid),
+      mailbox: getPlayerMailboxList(rec.uid, rec.name),
+      cloudSave: sendCloudSave,
+      cloudSaveUpdatedAt: saved ? saved.updatedAt : 0,
       worldChat: worldChatHistory.slice(-25),
       latestApp: cachedLatestApp
     });
     return;
   }
 
+  // Manual Cloud Account & Save Recovery by Callsign (for switching phones or reinstalling!)
+  if (msg.type === 'recover_account') {
+    const clean = sanitizeName(msg.name || '');
+    const deviceId = String(msg.deviceId || '').trim().slice(0, 64);
+    const lower = clean.toLowerCase();
+    const ownerUid = uidByNameLower.get(lower);
+    if (!ownerUid || !usersByUid.has(ownerUid)) {
+      sendJson(client, { type: 'recover_result', ok: false, msg: `未在云端找到干员【${clean}】的存档记录，请检查名字是否拼写正确！` });
+      return;
+    }
+    const rec = bindClientAccount(client, ownerUid, usersByUid.get(ownerUid).name, Object.assign({}, msg, { deviceId }));
+    const saved = cloudSavesByUid.get(rec.uid) || null;
+    console.log(`[RECOVER] Operator ${rec.name} (${rec.uid}) recovered cloud save! hasSave=${!!saved}`);
+    sendJson(client, {
+      type: 'recover_result',
+      ok: true,
+      uid: rec.uid,
+      name: rec.name,
+      social: buildSocialSnapshot(rec.uid),
+      mailbox: getPlayerMailboxList(rec.uid, rec.name),
+      cloudSave: saved ? saved.data : null,
+      cloudSaveUpdatedAt: saved ? saved.updatedAt : 0,
+      worldChat: worldChatHistory.slice(-25),
+      msg: saved
+        ? `✅ 已成功找回【${rec.name}】的云端存档、仓库与邮件！`
+        : `✅ 已登录原账号【${rec.name}】并同步好友与邮箱！`
+    });
+    return;
+  }
+
+  // Push Full Player Profile Save to Cloud (keeps save alive across APK uninstalls!)
+  if (msg.type === 'cloud_save_push') {
+    if (!client.uid || !msg.data || typeof msg.data !== 'object') return;
+    const rawStr = JSON.stringify(msg.data);
+    if (rawStr.length > 260 * 1024) return; // safety cap 260KB
+    const rec = usersByUid.get(client.uid);
+    const dev = String(msg.deviceId || (rec && rec.deviceId) || '').trim().slice(0, 64);
+    if (dev && rec) {
+      rec.deviceId = dev;
+      uidByDeviceId.set(dev, client.uid);
+    }
+    const ts = Number(msg.updatedAt) || Date.now();
+    cloudSavesByUid.set(client.uid, {
+      uid: client.uid,
+      name: (rec && rec.name) || client.name || '',
+      deviceId: dev,
+      updatedAt: ts,
+      data: msg.data
+    });
+    scheduleSaveDb();
+    sendJson(client, { type: 'cloud_save_ack', updatedAt: ts });
+    return;
+  }
+
+  // ===== 1.2 IN-GAME MAILBOX (GET / CLAIM / DELETE) =====
+  if (msg.type === 'get_mail') {
+    if (!client.uid) return;
+    const rec = usersByUid.get(client.uid);
+    sendJson(client, {
+      type: 'mail_list',
+      mails: getPlayerMailboxList(client.uid, (rec && rec.name) || client.name || '')
+    });
+    return;
+  }
+
+  if (msg.type === 'claim_mail') {
+    if (!client.uid) return;
+    const rec = usersByUid.get(client.uid);
+    const lower = ((rec && rec.nameLower) || sanitizeName(client.name || '').toLowerCase());
+    const wantId = String(msg.mailId || '');
+    const claimedNow = [];
+    const personal = mailboxesByName.get(lower) || [];
+    let claimedG = claimedGlobalByUid.get(client.uid);
+    if (!claimedG) { claimedG = new Set(); claimedGlobalByUid.set(client.uid, claimedG); }
+
+    for (const pm of personal) {
+      if (!pm.claimed && (wantId === 'ALL' || pm.id === wantId)) {
+        pm.claimed = true;
+        claimedNow.push(pm);
+      }
+    }
+    for (const gm of globalBroadcastMails) {
+      if (!claimedG.has(gm.id) && (wantId === 'ALL' || gm.id === wantId)) {
+        claimedG.add(gm.id);
+        claimedNow.push(Object.assign({}, gm, { claimed: true, isGlobal: true }));
+      }
+    }
+    if (claimedNow.length) scheduleSaveDb();
+    sendJson(client, {
+      type: 'mail_claim_result',
+      ok: claimedNow.length > 0,
+      claimed: claimedNow,
+      mails: getPlayerMailboxList(client.uid, (rec && rec.name) || client.name || '')
+    });
+    return;
+  }
+
+  if (msg.type === 'delete_mail') {
+    if (!client.uid) return;
+    const rec = usersByUid.get(client.uid);
+    const lower = ((rec && rec.nameLower) || sanitizeName(client.name || '').toLowerCase());
+    const wantId = String(msg.mailId || '');
+    const personal = mailboxesByName.get(lower);
+    if (personal && personal.length) {
+      const next = personal.filter(m => {
+        if (wantId === 'READ') return !m.claimed;
+        return m.id !== wantId;
+      });
+      mailboxesByName.set(lower, next);
+      scheduleSaveDb();
+    }
+    sendJson(client, {
+      type: 'mail_list',
+      mails: getPlayerMailboxList(client.uid, (rec && rec.name) || client.name || '')
+    });
+    return;
+  }
+
   if (msg.type === 'register_name') {
     const uid = String(msg.uid || '').trim().slice(0, 32);
+    const deviceId = String(msg.deviceId || '').trim().slice(0, 64);
     if (!uid) {
       sendJson(client, { type: 'register_result', ok: false, msg: '无效账号 ID，请重启游戏重试' });
       return;
@@ -943,11 +1290,11 @@ function handleMessage(client, rawText) {
         type: 'register_result',
         ok: false,
         reason: 'duplicate',
-        msg: `❌ 干员代号【${v.clean}】已被其他玩家占用，请更换其他名字！`
+        msg: `❌ 干员代号【${v.clean}】已被其他玩家占用！如果这是你之前的账号，请点击下方【☁ 恢复原云端存档】直接找回！`
       });
       return;
     }
-    const rec = bindClientAccount(client, uid, v.clean, msg);
+    const rec = bindClientAccount(client, uid, v.clean, Object.assign({}, msg, { deviceId }));
     console.log(`[REGISTER] New/Updated operator: ${rec.name} (${rec.uid}). Total users: ${usersByUid.size}`);
     sendJson(client, {
       type: 'register_result',
@@ -955,6 +1302,7 @@ function handleMessage(client, rawText) {
       uid: rec.uid,
       name: rec.name,
       social: buildSocialSnapshot(rec.uid),
+      mailbox: getPlayerMailboxList(rec.uid, rec.name),
       worldChat: worldChatHistory.slice(-25),
       msg: `✅ 干员建档成功！欢迎加入 G.T.I.，【${rec.name}】！`
     });
@@ -1587,8 +1935,416 @@ function parseFrames(client) {
   }
 }
 
+function buildGmAdminHtml() {
+  return `<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1" />
+<title>G.T.I. 后勤司令部 · 玩家邮箱物资发放台</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+  body { background: radial-gradient(circle at top, #10242c 0%, #070d13 70%); color: #e8f3f8; min-height: 100vh; padding: 16px; }
+  .wrap { max-width: 1060px; margin: 0 auto; }
+  .top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding: 16px 20px; background: rgba(12,24,34,0.9); border: 1px solid rgba(30,240,163,0.35); border-radius: 14px; margin-bottom: 16px; }
+  .brand h1 { font-size: 20px; color: #1ef0a3; letter-spacing: 0.5px; }
+  .brand small { color: #8ab2c4; font-size: 12px; }
+  .stats { display: flex; gap: 10px; flex-wrap: wrap; }
+  .stat { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; padding: 6px 12px; text-align: center; }
+  .stat b { display: block; font-size: 16px; color: #1ef0a3; }
+  .stat span { font-size: 11px; color: #8aa4b4; }
+  .grid { display: grid; grid-template-columns: 1.25fr 0.95fr; gap: 16px; }
+  @media (max-width: 820px) { .grid { grid-template-columns: 1fr; } }
+  .card { background: rgba(11,20,29,0.92); border: 1px solid rgba(255,255,255,0.12); border-radius: 14px; padding: 16px; margin-bottom: 16px; }
+  .card h2 { font-size: 15px; color: #ffd45e; margin-bottom: 12px; display: flex; align-items: center; gap: 6px; }
+  label { display: block; font-size: 12px; color: #9db8c8; margin: 8px 0 4px; }
+  input[type=text], input[type=password], input[type=number], select, textarea {
+    width: 100%; background: rgba(5,10,16,0.9); color: #eef7fc; border: 1px solid rgba(30,240,163,0.3);
+    border-radius: 9px; padding: 10px 12px; font-size: 14px; outline: none;
+  }
+  input:focus, select:focus, textarea:focus { border-color: #1ef0a3; box-shadow: 0 0 0 2px rgba(30,240,163,0.18); }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .row > * { flex: 1; min-width: 110px; }
+  .btn { border: none; border-radius: 9px; padding: 9px 14px; font-weight: 700; font-size: 13px; cursor: pointer; transition: 0.15s; color: #051611; background: linear-gradient(135deg, #1ef0a3, #11b981); }
+  .btn:hover { filter: brightness(1.1); transform: translateY(-1px); }
+  .btn.gold { background: linear-gradient(135deg, #ffd45e, #e89f24); color: #1d1202; }
+  .btn.red { background: linear-gradient(135deg, #ff5468, #cc263a); color: #fff; }
+  .btn.ghost { background: rgba(255,255,255,0.08); color: #d8ecf5; border: 1px solid rgba(255,255,255,0.15); }
+  .btn.sm { padding: 6px 10px; font-size: 12px; flex: 0 0 auto; min-width: auto; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; max-height: 150px; overflow-y: auto; }
+  .pchip { padding: 5px 10px; border-radius: 99px; font-size: 12px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.14); cursor: pointer; display: inline-flex; align-items: center; gap: 5px; }
+  .pchip:hover { border-color: #1ef0a3; background: rgba(30,240,163,0.14); }
+  .pchip .dot { width: 7px; height: 7px; border-radius: 50%; background: #5a6c78; }
+  .pchip.online .dot { background: #1ef0a3; box-shadow: 0 0 6px #1ef0a3; }
+  .cart { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; min-height: 54px; padding: 10px; background: rgba(0,0,0,0.3); border-radius: 10px; border: 1px dashed rgba(30,240,163,0.3); }
+  .citem { display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; border-radius: 8px; background: rgba(255,255,255,0.06); border-left: 3px solid #1ef0a3; font-size: 13px; }
+  .citem.red { border-left-color: #ff445a; color: #ffd4da; }
+  .citem.gold { border-left-color: #ffd45e; color: #ffefc2; }
+  .citem.purple { border-left-color: #b77cff; color: #ebd9ff; }
+  .citem button { background: none; border: none; color: #ff6b7c; font-size: 16px; cursor: pointer; padding: 0 4px; }
+  .toast { margin-top: 10px; padding: 10px 14px; border-radius: 10px; font-size: 13px; font-weight: 700; display: none; }
+  .toast.ok { display: block; background: rgba(30,240,163,0.16); border: 1px solid #1ef0a3; color: #8dffcf; }
+  .toast.err { display: block; background: rgba(255,68,90,0.16); border: 1px solid #ff445a; color: #ff9da9; }
+  .log-item { padding: 8px 10px; border-radius: 8px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); margin-bottom: 6px; font-size: 12px; }
+  .log-item b { color: #1ef0a3; }
+  .log-item small { color: #87a2b3; display: block; margin-top: 3px; }
+  .tab-btns { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+  .tab-btn { padding: 6px 12px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.05); color: #cde2ee; font-size: 12px; font-weight: 700; cursor: pointer; }
+  .tab-btn.active { background: rgba(30,240,163,0.2); border-color: #1ef0a3; color: #1ef0a3; }
+  .pane { display: none; }
+  .pane.active { display: block; }
+  .check-line { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 13px; color: #ffd45e; cursor: pointer; }
+  .check-line input { width: auto; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="brand">
+      <h1>▲ G.T.I. 后勤司令部 · 玩家邮箱物资发放控制台</h1>
+      <small>《三角洲行动：零号大坝》实时云端发奖 · 在线玩家秒到账 · 离线玩家上线自动进邮箱</small>
+    </div>
+    <div class="stats">
+      <div class="stat"><b id="st-online">0</b><span>当前在线</span></div>
+      <div class="stat"><b id="st-users">0</b><span>建档玩家</span></div>
+      <div class="stat"><b id="st-saves">0</b><span>云端存档</span></div>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div>
+      <div class="card">
+        <h2>1. 目标收件人与司令部密钥</h2>
+        <div class="row">
+          <div>
+            <label>目标玩家名字（精确输入游戏内干员代号）</label>
+            <input type="text" id="target-name" placeholder="例如：神明（可点击下方已建档玩家自动填入）" />
+          </div>
+          <div style="flex:0.65;">
+            <label>GM 管理密钥（默认 DELTA666）</label>
+            <input type="password" id="gm-key" value="DELTA666" />
+          </div>
+        </div>
+        <label class="check-line"><input type="checkbox" id="chk-all" /> 📢 勾选此项改为【全服所有玩家】统一发放全服福利邮件</label>
+        <label>已建档玩家列表（点击名字快速选中，<span style="color:#1ef0a3">● 绿点 = 当前在线</span>）：</label>
+        <div id="player-chips" class="chips"><span style="font-size:12px;color:#789;">正在读取服务器玩家列表...</span></div>
+      </div>
+
+      <div class="card">
+        <h2>2. 选择要发放的物资附件（可自由叠加多件）</h2>
+        <div class="tab-btns">
+          <button class="tab-btn active" onclick="switchTab('cash',this)">💰 哈夫币</button>
+          <button class="tab-btn" onclick="switchTab('red',this)">💎 绝世大红</button>
+          <button class="tab-btn" onclick="switchTab('gun',this)">🔫 枪械武器</button>
+          <button class="tab-btn" onclick="switchTab('gear',this)">🛡 头甲弹药</button>
+          <button class="tab-btn" onclick="switchTab('skin',this)">✨ 传说枪皮/刀皮</button>
+        </div>
+
+        <div id="pane-cash" class="pane active">
+          <div class="row" style="margin-bottom:8px;">
+            <button class="btn gold sm" onclick="addCash(1000000)">+100万 哈夫币</button>
+            <button class="btn gold sm" onclick="addCash(5000000)">+500万 哈夫币</button>
+            <button class="btn gold sm" onclick="addCash(10000000)">+1000万 哈夫币</button>
+            <button class="btn gold sm" onclick="addCash(50000000)">+5000万 哈夫币</button>
+          </div>
+          <div class="row">
+            <input type="number" id="custom-cash" value="2000000" min="1" placeholder="输入自定义金额" />
+            <button class="btn sm" onclick="addCash(Number(document.getElementById('custom-cash').value))">➕ 加入附件</button>
+          </div>
+        </div>
+
+        <div id="pane-red" class="pane">
+          <div class="row">
+            <select id="sel-red">
+              <option value="africa_heart|非洲之心 [绝世大红]|red">💎 非洲之心 [绝世大红]</option>
+              <option value="mandel|曼德尔砖 [大红]|red">🔮 曼德尔砖 [大红]</option>
+              <option value="ventilator|复苏呼吸机 [大红]|red">🩺 复苏呼吸机 [大红]</option>
+              <option value="shell|军用炮弹 [大红]|red">💣 军用炮弹 [大红]</option>
+              <option value="saeed_watch|赛伊德的怀表 [红]|red">⌚ 赛伊德的怀表 [红]</option>
+              <option value="battery|高能燃料电池 [金]|gold">🔋 高能燃料电池 [金]</option>
+              <option value="gpu|军工显卡 [金]|gold">🖥 军工显卡 [金]</option>
+              <option value="goldbar|纯金金条 [金]|gold">🪙 纯金金条 [金]</option>
+            </select>
+            <input type="number" id="red-count" value="1" min="1" max="10" style="flex:0.35;" />
+            <button class="btn red sm" onclick="addRed()">➕ 加入大红</button>
+          </div>
+        </div>
+
+        <div id="pane-gun" class="pane">
+          <div class="row">
+            <select id="sel-gun">
+              <option value="M250|M250 通用机枪">M250 通用机枪</option>
+              <option value="AWM|AWM 狙击步枪">AWM 狙击步枪</option>
+              <option value="M7|M7 战斗步枪">M7 战斗步枪</option>
+              <option value="K416|K416 突击步枪">K416 突击步枪</option>
+              <option value="SCARH|SCAR-H 战斗步枪">SCAR-H 战斗步枪</option>
+              <option value="M4A1|M4A1 突击步枪">M4A1 突击步枪</option>
+              <option value="AKM|AKM 突击步枪">AKM 突击步枪</option>
+              <option value="P90|P90 冲锋枪">P90 冲锋枪</option>
+              <option value="VECTOR|Vector 冲锋枪">Vector 冲锋枪</option>
+              <option value="ASVAL|AS-VAL 静音步枪">AS-VAL 静音步枪</option>
+              <option value="M82A1|M82A1 重型反器材狙">M82A1 重型反器材狙</option>
+              <option value="ASH12|ASh-12 重型步枪">ASh-12 重型步枪</option>
+              <option value="PKM|PKM 通用机枪">PKM 通用机枪</option>
+              <option value="AUG|AUG 突击步枪">AUG 突击步枪</option>
+              <option value="SVD|SVD 精确射手步枪">SVD 精确射手步枪</option>
+              <option value="AA12|AA-12 自动霰弹枪">AA-12 自动霰弹枪</option>
+              <option value="MP5|MP5 冲锋枪">MP5 冲锋枪</option>
+              <option value="M870|M870 霰弹枪">M870 霰弹枪</option>
+              <option value="DEAGLE|沙漠之鹰">沙漠之鹰</option>
+            </select>
+            <select id="sel-gun-q" style="flex:0.65;">
+              <option value="excellent">卓越品质 (金)</option>
+              <option value="refined">精致品质 (紫)</option>
+              <option value="intact">完好品质 (蓝)</option>
+            </select>
+          </div>
+          <label class="check-line"><input type="checkbox" id="chk-fullmod" checked /> 🔧 附带顶级满改配件</label>
+          <div style="margin-top:8px;"><button class="btn sm" onclick="addGun()">➕ 加入武器</button></div>
+        </div>
+
+        <div id="pane-gear" class="pane">
+          <div class="row" style="margin-bottom:8px;">
+            <button class="btn red sm" onclick="addGear('helmet',6,'6级 钛合金防弹头盔')">⛑ 6级头盔</button>
+            <button class="btn red sm" onclick="addGear('armor',6,'6级 泰坦重型防弹衣')">🛡 6级护甲</button>
+            <button class="btn red sm" onclick="addGear('bag','bag_gt6','6级 重装战术大背包')">🎒 6级大背包</button>
+            <button class="btn red sm" onclick="addGear('rig','rig_gt6','6级 顶级大容量胸挂')">🦺 6级大胸挂</button>
+            <button class="btn gold sm" onclick="addAmmo(6,120)">🔥 Lv.6 金弹×120</button>
+            <button class="btn ghost sm" onclick="addCons('medkit',5,'军用急救包')">➕ 急救包×5</button>
+          </div>
+          <button class="btn gold sm" onclick="addFullSixPack()">⚡ 一键添加【全套六套+金弹】大礼包</button>
+        </div>
+
+        <div id="pane-skin" class="pane">
+          <div class="row">
+            <select id="sel-gunskin">
+              <option value="arcade_s2|M250-零度电玩·幻影">🔫 M250-零度电玩·幻影 [至臻红]</option>
+              <option value="mythic_dragon|M4A1-炽焰龙鳞·赤霄">🔫 M4A1-炽焰龙鳞·赤霄 [至臻红]</option>
+              <option value="mythic_void|K416-虚空量子·蚀影">🔫 K416-虚空量子·蚀影 [至臻红]</option>
+              <option value="mythic_frost|SCAR-H-极寒霜狼·凛冬">🔫 SCAR-H-极寒霜狼·凛冬 [至臻红]</option>
+              <option value="mythic_thunder|P90-雷霆宙斯·电弧">🔫 P90-雷霆宙斯·电弧 [至臻红]</option>
+              <option value="mythic_mecha|M7-零号机甲·钛核">🔫 M7-零号机甲·钛核 [至臻红]</option>
+              <option value="mythic_sakura|Vector-绯樱刃舞·落华">🔫 Vector-绯樱刃舞·落华 [至臻红]</option>
+              <option value="mythic_jade|AKM-翡翠玉龙·青冥">🔫 AKM-翡翠玉龙·青冥 [至臻红]</option>
+              <option value="mythic_solar|AWM-恒星耀斑·日蚀">🔫 AWM-恒星耀斑·日蚀 [至臻红]</option>
+              <option value="mythic_venom|AS-VAL-剧毒蝰蛇·蚀骨">🔫 AS-VAL-剧毒蝰蛇·蚀骨 [至臻红]</option>
+            </select>
+            <button class="btn red sm" onclick="addSkin('gun_skin','sel-gunskin')">➕ 加入枪皮</button>
+          </div>
+          <div class="row" style="margin-top:8px;">
+            <select id="sel-knifeskin">
+              <option value="reforged|重塑 · 至臻重锻 [神铸红]">🔪 重塑 · 至臻重锻 [神铸红]</option>
+              <option value="polaris|北极星 · 量子爪刀 [典藏红]">🔪 北极星 · 量子爪刀 [典藏红]</option>
+              <option value="crimson_owl|赤枭 · 绯红弯刀 [典藏红]">🔪 赤枭 · 绯红弯刀 [典藏红]</option>
+              <option value="mercy|怜悯 · 至臻蝴蝶刀 [至臻金]">🔪 怜悯 · 至臻蝴蝶刀 [至臻金]</option>
+              <option value="blacksea|黑海 · 战术战斧 [典藏红]">🔪 黑海 · 战术战斧 [典藏红]</option>
+              <option value="shadow_edge|影锋 · 暗影苦无 [典藏红]">🔪 影锋 · 暗影苦无 [典藏红]</option>
+            </select>
+            <button class="btn gold sm" onclick="addSkin('knife_skin','sel-knifeskin')">➕ 加入刀皮</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="card">
+        <h2>3. 邮件内容与待发放附件清单</h2>
+        <label>邮件标题</label>
+        <input type="text" id="mail-title" value="【G.T.I. 后勤司令部】特批战备物资补给" />
+        <label>邮件正文</label>
+        <textarea id="mail-body" rows="3">特战干员，司令部已为你核发专属战备物资，请及时领取附件并做好潜入准备！</textarea>
+        <label>待发放附件（共 <b id="cart-cnt" style="color:#1ef0a3">0</b> 项）：</label>
+        <div id="cart-list" class="cart"><span style="font-size:12px;color:#6e8899;">暂未添加附件，请在左侧选择物资...</span></div>
+        <div class="row" style="margin-top:12px;">
+          <button class="btn" style="padding:12px;font-size:15px;" onclick="sendMail()">📨 立即发放到玩家邮箱</button>
+          <button class="btn ghost sm" onclick="clearCart()">清空</button>
+        </div>
+        <div id="toast" class="toast"></div>
+      </div>
+
+      <div class="card">
+        <h2>📜 最近发放记录</h2>
+        <div id="log-list" style="max-height:240px;overflow-y:auto;"><span style="font-size:12px;color:#789;">暂无发放记录</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+let cart = [];
+function switchTab(id, btn) {
+  document.querySelectorAll('.pane').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('pane-' + id).classList.add('active');
+  if (btn) btn.classList.add('active');
+}
+function renderCart() {
+  const el = document.getElementById('cart-list');
+  document.getElementById('cart-cnt').textContent = cart.length;
+  if (!cart.length) { el.innerHTML = '<span style="font-size:12px;color:#6e8899;">暂未添加附件，请在左侧选择物资...</span>'; return; }
+  el.innerHTML = cart.map((c, i) => '<div class="citem ' + (c.rarity || '') + '"><span>' + c.label + '</span><button onclick="removeCart(' + i + ')">×</button></div>').join('');
+}
+function removeCart(i) { cart.splice(i, 1); renderCart(); }
+function clearCart() { cart = []; renderCart(); }
+function addCash(n) { if (!n || n <= 0) return; cart.push({ type: 'cash', amount: Math.round(n), label: '💰 哈夫币 Ħ' + Math.round(n).toLocaleString('en-US'), rarity: 'gold' }); renderCart(); }
+function addRed() {
+  const [valId, name, rarity] = document.getElementById('sel-red').value.split('|');
+  const cnt = Math.max(1, Math.min(10, Number(document.getElementById('red-count').value) || 1));
+  cart.push({ type: 'valuable', valId, count: cnt, label: '💎 ' + name + (cnt > 1 ? ' ×' + cnt : ''), rarity });
+  renderCart();
+}
+function addGun() {
+  const [weaponId, name] = document.getElementById('sel-gun').value.split('|');
+  const q = document.getElementById('sel-gun-q').value;
+  const fm = document.getElementById('chk-fullmod').checked;
+  const qn = q === 'excellent' ? '卓越' : (q === 'refined' ? '精致' : '完好');
+  cart.push({ type: 'weapon', weaponId, quality: q, fullMod: fm, label: '🔫 ' + name + ' [' + qn + (fm ? '·满改' : '') + ']', rarity: q === 'excellent' ? 'gold' : 'purple' });
+  renderCart();
+}
+function addGear(type, val, label) {
+  if (type === 'armor' || type === 'helmet') cart.push({ type, level: val, label: '🛡 ' + label, rarity: 'red' });
+  else cart.push({ type, itemId: val, label: '🎒 ' + label, rarity: 'red' });
+  renderCart();
+}
+function addAmmo(tier, qty) { cart.push({ type: 'ammo', tier, qty, label: '🔥 Lv.' + tier + ' 顶级穿甲弹 ×' + qty, rarity: 'red' }); renderCart(); }
+function addCons(kind, count, name) { cart.push({ type: 'consumable', kind, count, label: '➕ ' + name + ' ×' + count, rarity: 'blue' }); renderCart(); }
+function addFullSixPack() {
+  addGear('helmet', 6, '6级 钛合金防弹头盔');
+  addGear('armor', 6, '6级 泰坦重型防弹衣');
+  addGear('bag', 'bag_gt6', '6级 重装战术大背包');
+  addGear('rig', 'rig_gt6', '6级 顶级大容量胸挂');
+  addAmmo(6, 120);
+}
+function addSkin(type, selId) {
+  const [skinId, name] = document.getElementById(selId).value.split('|');
+  cart.push({ type, skinId, label: (type === 'knife_skin' ? '🔪 刀皮：' : '✨ 枪皮：') + name, rarity: 'red' });
+  renderCart();
+}
+function showToast(ok, msg) {
+  const t = document.getElementById('toast');
+  t.className = 'toast ' + (ok ? 'ok' : 'err');
+  t.textContent = msg;
+}
+async function refreshOverview() {
+  try {
+    const r = await fetch('/api/gm/overview');
+    const d = await r.json();
+    if (!d.ok) return;
+    document.getElementById('st-online').textContent = d.onlineCount;
+    document.getElementById('st-users').textContent = d.users.length;
+    document.getElementById('st-saves').textContent = d.cloudSavesCount;
+    const pc = document.getElementById('player-chips');
+    if (!d.users.length) {
+      pc.innerHTML = '<span style="font-size:12px;color:#789;">暂无已建档玩家（直接手动输入名字也可预发邮箱）</span>';
+    } else {
+      pc.innerHTML = d.users.map(u => '<span class="pchip ' + (u.online ? 'online' : '') + '" onclick="pickPlayer(\\'' + u.name.replace(/'/g, '') + '\\')"><i class="dot"></i>' + u.name + (u.hasSave ? ' ☁' : '') + '</span>').join('');
+    }
+    const lg = document.getElementById('log-list');
+    if (d.logs && d.logs.length) {
+      lg.innerHTML = d.logs.map(l => '<div class="log-item"><b>[' + l.target + ']</b> ' + l.title + '<small>附件：' + l.attSummary + ' · ' + new Date(l.ts).toLocaleString() + (l.pushedOnline ? ' · ⚡在线秒达' : ' · 📬已存邮箱') + '</small></div>').join('');
+    }
+  } catch (e) {}
+}
+function pickPlayer(name) {
+  document.getElementById('chk-all').checked = false;
+  document.getElementById('target-name').value = name;
+}
+async function sendMail() {
+  const isAll = document.getElementById('chk-all').checked;
+  const targetName = document.getElementById('target-name').value.trim();
+  const key = document.getElementById('gm-key').value.trim();
+  const title = document.getElementById('mail-title').value.trim();
+  const body = document.getElementById('mail-body').value.trim();
+  if (!isAll && !targetName) { showToast(false, '❌ 请先输入目标玩家名字，或勾选【全服所有玩家】！'); return; }
+  if (!cart.length) { showToast(false, '❌ 请至少添加 1 项要发放的物资附件！'); return; }
+  try {
+    const r = await fetch('/api/gm/send-mail', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ key, targetName, isAll, title, body, attachments: cart })
+    });
+    const d = await r.json();
+    if (d.ok) {
+      showToast(true, '✅ 发放成功！已发送至【' + d.target + '】邮箱' + (d.pushedOnline ? '（在线玩家已实时收到弹窗提醒！）' : '（玩家上线后即可在顶部邮箱领取！）'));
+      cart = []; renderCart(); refreshOverview();
+    } else {
+      showToast(false, '❌ ' + (d.error || '发放失败'));
+    }
+  } catch (e) {
+    showToast(false, '❌ 网络错误：' + e.message);
+  }
+}
+refreshOverview();
+setInterval(refreshOverview, 10000);
+</script>
+</body>
+</html>`;
+}
+
 const server = http.createServer((req, res) => {
   const urlPath = (req.url || '/').split('?')[0];
+  if (req.method === 'OPTIONS') {
+    res.writeHead(204, {
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type'
+    });
+    res.end();
+    return;
+  }
+  if (urlPath === '/admin' || urlPath === '/gm') {
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
+    res.end(buildGmAdminHtml());
+    return;
+  }
+  if (urlPath === '/api/gm/overview') {
+    const list = [];
+    for (const u of usersByUid.values()) {
+      list.push({
+        uid: u.uid,
+        name: u.name,
+        level: u.level || 1,
+        online: onlineByUid.has(u.uid),
+        hasSave: cloudSavesByUid.has(u.uid),
+        lastSeen: u.lastSeen || 0
+      });
+    }
+    list.sort((a, b) => (b.online - a.online) || (b.lastSeen - a.lastSeen));
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Access-Control-Allow-Origin': '*' });
+    res.end(JSON.stringify({
+      ok: true,
+      onlineCount: onlineByUid.size,
+      cloudSavesCount: cloudSavesByUid.size,
+      users: list.slice(0, 120),
+      logs: gmDispatchLog.slice(0, 30)
+    }));
+    return;
+  }
+  if (urlPath === '/api/gm/send-mail' && req.method === 'POST') {
+    let body = '';
+    req.on('data', chunk => { body += chunk; if (body.length > 128 * 1024) req.destroy(); });
+    req.on('end', () => {
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Access-Control-Allow-Origin': '*' });
+      try {
+        const payload = JSON.parse(body || '{}');
+        if (String(payload.key || '').trim() !== GM_ADMIN_KEY) {
+          res.end(JSON.stringify({ ok: false, error: 'GM 管理密钥错误！' }));
+          return;
+        }
+        const r = deliverGmMail({
+          targetName: payload.targetName,
+          isAll: !!payload.isAll,
+          sender: payload.sender,
+          title: payload.title,
+          body: payload.body,
+          attachments: payload.attachments
+        });
+        res.end(JSON.stringify(r));
+      } catch (e) {
+        res.end(JSON.stringify({ ok: false, error: '请求格式错误: ' + e.message }));
+      }
+    });
+    return;
+  }
   if (urlPath === '/api/download-apk' || urlPath === '/download-apk') {
     refreshGithubLatestRelease(false);
     getLatestApkBuffer((err, buf) => {
@@ -1621,14 +2377,16 @@ const server = http.createServer((req, res) => {
   res.end(JSON.stringify({
     ok: true,
     service: 'DeltaForce-ZeroDam-Cloud-Multiplayer',
-    version: '3.8.0',
-    features: ['rooms', 'matchmaking-10s-total', 'china-apk-proxy', 'multi-spawn-random', 'app-auto-update', 'webrtc-p2p-udp', 'public-matchmaking', 'room-chat', 'world-chat', 'private-chat', 'raid-chat', 'ready-check', 'unique-callsign', 'friends', 'search', 'team-invite', 'low-latency-sync', 'op-skills-sync', '3d-ping', 'shared-loot-drop'],
+    version: '4.0.0',
+    gmAdminUrl: `${PUBLIC_BASE_URL}/admin`,
+    features: ['gm-admin-web', 'in-game-mailbox', 'cross-uninstall-cloud-save', 'rooms', 'matchmaking-10s-total', 'china-apk-proxy', 'multi-spawn-random', 'app-auto-update', 'webrtc-p2p-udp', 'public-matchmaking', 'room-chat', 'world-chat', 'private-chat', 'raid-chat', 'ready-check', 'unique-callsign', 'friends', 'search', 'team-invite', 'low-latency-sync', 'op-skills-sync', '3d-ping', 'shared-loot-drop'],
     rooms: rooms.size,
     matchmakingQueues: mmQueues.size,
     publicRooms: buildPublicRoomsList().length,
     players: allClients.size,
     onlineOperators: onlineByUid.size,
     registeredUsers: usersByUid.size,
+    cloudSaves: cloudSavesByUid.size,
     latestApp: cachedLatestApp
   }));
 });
