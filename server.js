@@ -22,12 +22,12 @@ const SOCIAL_DB_PATH = path.join(DATA_DIR, 'social_db.json');
 // Serves the latest APK directly from Render Singapore RAM cache (/api/download-apk) so China players download without VPN!
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://deltaforce-mp-server.onrender.com';
 const APP_VERSION_FALLBACK = {
-  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '63', 10),
-  versionName: process.env.LATEST_VERSION_NAME || '53.0.0',
+  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '64', 10),
+  versionName: process.env.LATEST_VERSION_NAME || '54.0.0',
   downloadUrl: `${PUBLIC_BASE_URL}/api/download-apk`,
   githubApkUrl: process.env.LATEST_APK_URL || 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest/download/DeltaForce-ZeroDam-latest.apk',
   releasePageUrl: 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest',
-  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v53.0 沉浸感与全面打磨大更新：全面消除手机UI/状态栏重叠 + Android 11-15 真全屏 + 3D机库大厅与干员护甲建模升级 + 3D立体枪口火焰与光效弹道/弹壳弹跳 + 冲刺FOV/受击抖动/立体声枪声/子弹擦耳音爆/低血量心跳 + 修复P2P联机递归卡顿并加入60帧快照插值同步！',
+  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v54.0 深度打磨与全场景防重叠更新：全枪械与场景容器微凹凸金属质感 + 干员面部防毒面具与耳麦精雕 + 指挥机库全息雷达扫掠 + 战术滑铲第一人称侧压与呼啸音效 + 三段机械换弹音效 + 高倍镜自然呼吸晃动 + 6大图专属环境粒子 + 联机远端AI 60帧快照插值与队友实时状态标注 + 全面分道防重叠HUD！',
   autoPopupInstaller: true
 };
 const GM_ADMIN_KEY = String(process.env.GM_ADMIN_KEY || 'DELTA666').trim();
