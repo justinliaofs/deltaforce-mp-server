@@ -22,12 +22,12 @@ const SOCIAL_DB_PATH = path.join(DATA_DIR, 'social_db.json');
 // Serves the latest APK directly from Render Singapore RAM cache (/api/download-apk) so China players download without VPN!
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://deltaforce-mp-server.onrender.com';
 const APP_VERSION_FALLBACK = {
-  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '77', 10),
-  versionName: process.env.LATEST_VERSION_NAME || '67.0.0',
+  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '78', 10),
+  versionName: process.env.LATEST_VERSION_NAME || '68.0.0',
   downloadUrl: `${PUBLIC_BASE_URL}/api/download-apk`,
   githubApkUrl: process.env.LATEST_APK_URL || 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest/download/DeltaForce-ZeroDam-latest.apk',
   releasePageUrl: 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest',
-  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v67.0 全新3D战略沙盘选图页 & 和平精英风【木板对掏 1v1 回合制】单挑模式：①点击大厅「行前备战」弹出全屏3D等高线战略沙盘选图页(含左侧任务列表、动态战区坐标点与右侧行动简报)；②全新推出【⚔ 木板对掏 1v1】5局3胜回合制单挑竞技场，对称多排实木掩体板闪身对枪、零战损、赢家独享 ₡180,000 赏金；③同步优化实木掩体贴图与界面视觉质感！',
+  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v68.0 联机规则与极致流畅度全面升级：①木板对掏1v1改为仅限2人组队真人单挑(红蓝对抗、无AI、无奖励、回合制实时同步)；②强制校验全队准备就绪后队长才可开局；③队长切换地图/绝密难度实时同步至队友手机；④P2P状态同步提速至45Hz并压缩插值缓冲至12-28ms大幅消除人物影子延迟；⑤陀螺仪开关移入设置菜单！',
   autoPopupInstaller: true
 };
 const GM_ADMIN_KEY = String(process.env.GM_ADMIN_KEY || 'DELTA666').trim();
@@ -1829,16 +1829,35 @@ function handleMessage(client, rawText) {
     broadcastRoomState(room);
   } else if (msg.type === 'start_match') {
     if (client.id !== room.hostId) return;
+    const mapId = msg.mapId || room.mapId || 'zerodam';
+    const mapTheme = msg.mapTheme || room.mapTheme || 'normal';
+    const isDuel = (mapId === 'duel_wood');
+
+    // Enforce ALL teammates ready before host can launch!
+    const notReadyNames = [];
+    for (const c of room.clients.values()) {
+      if (c.id !== room.hostId && !c.ready) notReadyNames.push(c.name || '队友');
+    }
+    if (notReadyNames.length > 0) {
+      sendJson(client, { type: 'error', message: `⚠ 队友 ${notReadyNames.join('、')} 尚未准备就绪，请等待全员准备后再开启！` });
+      return;
+    }
+    if (isDuel && room.clients.size !== 2) {
+      sendJson(client, { type: 'error', message: '⚔ 木板对掏 1v1 仅支持 2 人组队真人单挑！' });
+      return;
+    }
+
     room.inMatch = true;
-    const gameMode = msg.gameMode || room.mode || 'squad';
+    const gameMode = isDuel ? 'duel' : (msg.gameMode || room.mode || 'squad');
     const spawnOrder = getRandomizedSpawnOrder(Math.max(2, room.clients.size));
     const players = [];
     let pIdx = 0;
     for (const c of room.clients.values()) {
       c.status = 'raid';
       if (c.uid) notifyFriendsPresence(c.uid);
-      const tid = (gameMode === 'solo') ? (pIdx + 1) : 1;
-      const sIdx = (gameMode === 'solo') ? spawnOrder[pIdx % spawnOrder.length] : spawnOrder[0];
+      // In 1v1 Wood-Board Duel, split the 2 squadmates into Team 1 (Blue) vs Team 2 (Red)!
+      const tid = isDuel ? (pIdx === 0 ? 1 : 2) : ((gameMode === 'solo') ? (pIdx + 1) : 1);
+      const sIdx = (isDuel || gameMode === 'solo') ? spawnOrder[pIdx % spawnOrder.length] : spawnOrder[0];
       players.push({
         id: c.id,
         uid: c.uid || '',
@@ -1852,14 +1871,13 @@ function handleMessage(client, rawText) {
       pIdx++;
     }
     const seed = msg.seed || (Math.floor(Math.random() * 900000) + 100000);
-    const botCount = typeof msg.botCount === 'number' ? msg.botCount : 12;
-    const mapId = msg.mapId || room.mapId || 'zerodam';
-    const mapTheme = msg.mapTheme || room.mapTheme || 'normal';
+    const botCount = isDuel ? 0 : (typeof msg.botCount === 'number' ? msg.botCount : 12);
     console.log(`[MATCH ${room.code}] ${mapId}/${mapTheme}/${gameMode} players=${players.length} bots=${botCount} seed=${seed}`);
     broadcastRoom(room, { type: 'match_start', roomCode: room.code, seed, botCount, mapId, mapTheme, gameMode, players });
   } else if (
     msg.type === 's' ||
     msg.type === 'state' ||
+    msg.type === 'duel_round_end' ||
     msg.type === 'bs' ||
     msg.type === 'bot_sync' ||
     msg.type === 'vehicle_sync' ||
