@@ -22,12 +22,12 @@ const SOCIAL_DB_PATH = path.join(DATA_DIR, 'social_db.json');
 // Serves the latest APK directly from Render Singapore RAM cache (/api/download-apk) so China players download without VPN!
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://deltaforce-mp-server.onrender.com';
 const APP_VERSION_FALLBACK = {
-  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '81', 10),
-  versionName: process.env.LATEST_VERSION_NAME || '71.0.0',
+  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '82', 10),
+  versionName: process.env.LATEST_VERSION_NAME || '72.0.0',
   downloadUrl: `${PUBLIC_BASE_URL}/api/download-apk`,
   githubApkUrl: process.env.LATEST_APK_URL || 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest/download/DeltaForce-ZeroDam-latest.apk',
   releasePageUrl: 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest',
-  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v71.0 究极典藏6大科幻特效皮肤（专属3D建模+专属换弹+打击特效+终结光柱）：新增【M4A1-紫金圣辉·耀光 / K416-掠影魔镰·幽冥 / AKM-奇点黑洞·湮灭 / SCAR-H-离子核芯·超导 / AWM-古树晶灵·复苏 / M250-混沌序曲·裂雷】！每把配备专属3D悬浮外设组件、独立换弹动作与3D全息换弹特效/科幻音效、独立打击爆发特效、专属彩色弹道及淘汰终结光柱！',
+  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v72.0 全典藏枪皮专属特殊检视彻底重做（告别千篇一律光环！）：参考顶级粉皮特殊检视，为每款典藏/究极枪皮打造独立3D场景（烈焰金龙盘旋、3D振翅樱花蝴蝶+花瓣雨、4柄翡翠飞剑剑阵、双月牙幽冥魔镰、电玩像素弹幕屏、寒冰棱柱+飘雪、微型黑洞吞噬碎片、日蚀星系行星、皇室紫金王冠+激光光翼、绯红圣晶花簇、激光扫描光幕、狂暴落雷电弧、毒液气泡），换弹特效同步去光环化！',
   autoPopupInstaller: true
 };
 const GM_ADMIN_KEY = String(process.env.GM_ADMIN_KEY || 'DELTA666').trim();
