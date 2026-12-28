@@ -22,12 +22,12 @@ const SOCIAL_DB_PATH = path.join(DATA_DIR, 'social_db.json');
 // Serves the latest APK directly from Render Singapore RAM cache (/api/download-apk) so China players download without VPN!
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://deltaforce-mp-server.onrender.com';
 const APP_VERSION_FALLBACK = {
-  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '78', 10),
-  versionName: process.env.LATEST_VERSION_NAME || '68.0.0',
+  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '79', 10),
+  versionName: process.env.LATEST_VERSION_NAME || '69.0.0',
   downloadUrl: `${PUBLIC_BASE_URL}/api/download-apk`,
   githubApkUrl: process.env.LATEST_APK_URL || 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest/download/DeltaForce-ZeroDam-latest.apk',
   releasePageUrl: 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest',
-  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v68.0 联机规则与极致流畅度全面升级：①木板对掏1v1改为仅限2人组队真人单挑(红蓝对抗、无AI、无奖励、回合制实时同步)；②强制校验全队准备就绪后队长才可开局；③队长切换地图/绝密难度实时同步至队友手机；④P2P状态同步提速至45Hz并压缩插值缓冲至12-28ms大幅消除人物影子延迟；⑤陀螺仪开关移入设置菜单！',
+  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v69.0 背包防重叠 & 队友可见枪械检视 & 技能手部动画修复：①升级背包/胸挂/口袋/战利品箱网格防重叠排布，彻底杜绝联机物品重叠；②新增枪械与转刀检视联机同步，队友第三人称视角实时可见你的检视动作；③修复无人机/数据飞刀/钩爪/推进等干员技能手部往前冲穿帮问题！',
   autoPopupInstaller: true
 };
 const GM_ADMIN_KEY = String(process.env.GM_ADMIN_KEY || 'DELTA666').trim();
@@ -1878,6 +1878,7 @@ function handleMessage(client, rawText) {
     msg.type === 's' ||
     msg.type === 'state' ||
     msg.type === 'duel_round_end' ||
+    msg.type === 'inspect' ||
     msg.type === 'bs' ||
     msg.type === 'bot_sync' ||
     msg.type === 'vehicle_sync' ||
