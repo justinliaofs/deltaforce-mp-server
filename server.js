@@ -2409,10 +2409,6 @@ const server = http.createServer((req, res) => {
     });
     return;
   }
-  res.writeHead(200, {
-    'Content-Type': 'application/json; charset=utf-8',
-    'Access-Control-Allow-Origin': '*'
-  });
   if (urlPath === '/api/ping' || urlPath === '/ping') {
     res.writeHead(200, {
       'Content-Type': 'text/plain; charset=utf-8',
@@ -2422,6 +2418,10 @@ const server = http.createServer((req, res) => {
     res.end('ok');
     return;
   }
+  res.writeHead(200, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Access-Control-Allow-Origin': '*'
+  });
   if (urlPath === '/api/version' || urlPath === '/version') {
     refreshGithubLatestRelease(false);
     res.end(JSON.stringify(Object.assign({ ok: true, serverTime: Date.now() }, cachedLatestApp)));
