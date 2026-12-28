@@ -22,12 +22,12 @@ const SOCIAL_DB_PATH = path.join(DATA_DIR, 'social_db.json');
 // Serves the latest APK directly from Render Singapore RAM cache (/api/download-apk) so China players download without VPN!
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://deltaforce-mp-server.onrender.com';
 const APP_VERSION_FALLBACK = {
-  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '75', 10),
-  versionName: process.env.LATEST_VERSION_NAME || '65.0.0',
+  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '76', 10),
+  versionName: process.env.LATEST_VERSION_NAME || '66.0.0',
   downloadUrl: `${PUBLIC_BASE_URL}/api/download-apk`,
   githubApkUrl: process.env.LATEST_APK_URL || 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest/download/DeltaForce-ZeroDam-latest.apk',
   releasePageUrl: 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest',
-  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v65.0 应用商店发布级全面打磨：①藏品60款典藏枪皮全部升级为完整3D实时渲染略览图(枪托至枪口完整展示)；②彻底修复移动端GPU高光反光导致枪身与墙面发黑问题(开启highp精度+柔和环境反射)；③重做局内第一人称双手握枪姿态与队友第三人称瞄准/冲刺/换弹视角；④新增多节点智能就近选服与国内超低延迟P2P直连管理面板，并适配全面屏挖孔安全区！',
+  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v66.0 全面重绘60款枪皮 & 全格数背包胸挂口袋 & 局内战斗特效升级：①仓库与局内背包、胸挂、口袋全部完整显示真实格数(如28格背包完整展示28格)；②全面重绘60款典藏枪皮贴图(彻底去除方格棋盘格，升级真六边形蜂窝/3K斜纹碳纤维/现代棱角碎片迷彩/大马士革流纹/CNC清漆高光)；③原版枪械新增钛银枪机与夜光氚气准星细节；④强化局内枪口火光枪身反光、亮核弹道拖尾与火花四溅打击特效！',
   autoPopupInstaller: true
 };
 const GM_ADMIN_KEY = String(process.env.GM_ADMIN_KEY || 'DELTA666').trim();
