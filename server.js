@@ -22,12 +22,12 @@ const SOCIAL_DB_PATH = path.join(DATA_DIR, 'social_db.json');
 // Serves the latest APK directly from Render Singapore RAM cache (/api/download-apk) so China players download without VPN!
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://deltaforce-mp-server.onrender.com';
 const APP_VERSION_FALLBACK = {
-  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '76', 10),
-  versionName: process.env.LATEST_VERSION_NAME || '66.0.0',
+  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '77', 10),
+  versionName: process.env.LATEST_VERSION_NAME || '67.0.0',
   downloadUrl: `${PUBLIC_BASE_URL}/api/download-apk`,
   githubApkUrl: process.env.LATEST_APK_URL || 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest/download/DeltaForce-ZeroDam-latest.apk',
   releasePageUrl: 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest',
-  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v66.0 全面重绘60款枪皮 & 全格数背包胸挂口袋 & 局内战斗特效升级：①仓库与局内背包、胸挂、口袋全部完整显示真实格数(如28格背包完整展示28格)；②全面重绘60款典藏枪皮贴图(彻底去除方格棋盘格，升级真六边形蜂窝/3K斜纹碳纤维/现代棱角碎片迷彩/大马士革流纹/CNC清漆高光)；③原版枪械新增钛银枪机与夜光氚气准星细节；④强化局内枪口火光枪身反光、亮核弹道拖尾与火花四溅打击特效！',
+  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v67.0 全新3D战略沙盘选图页 & 和平精英风【木板对掏 1v1 回合制】单挑模式：①点击大厅「行前备战」弹出全屏3D等高线战略沙盘选图页(含左侧任务列表、动态战区坐标点与右侧行动简报)；②全新推出【⚔ 木板对掏 1v1】5局3胜回合制单挑竞技场，对称多排实木掩体板闪身对枪、零战损、赢家独享 ₡180,000 赏金；③同步优化实木掩体贴图与界面视觉质感！',
   autoPopupInstaller: true
 };
 const GM_ADMIN_KEY = String(process.env.GM_ADMIN_KEY || 'DELTA666').trim();
