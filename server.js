@@ -22,12 +22,12 @@ const SOCIAL_DB_PATH = path.join(DATA_DIR, 'social_db.json');
 // Serves the latest APK directly from Render Singapore RAM cache (/api/download-apk) so China players download without VPN!
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://deltaforce-mp-server.onrender.com';
 const APP_VERSION_FALLBACK = {
-  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '82', 10),
-  versionName: process.env.LATEST_VERSION_NAME || '72.0.0',
+  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '83', 10),
+  versionName: process.env.LATEST_VERSION_NAME || '73.0.0',
   downloadUrl: `${PUBLIC_BASE_URL}/api/download-apk`,
   githubApkUrl: process.env.LATEST_APK_URL || 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest/download/DeltaForce-ZeroDam-latest.apk',
   releasePageUrl: 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest',
-  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v72.0 全典藏枪皮专属特殊检视彻底重做（告别千篇一律光环！）：参考顶级粉皮特殊检视，为每款典藏/究极枪皮打造独立3D场景（烈焰金龙盘旋、3D振翅樱花蝴蝶+花瓣雨、4柄翡翠飞剑剑阵、双月牙幽冥魔镰、电玩像素弹幕屏、寒冰棱柱+飘雪、微型黑洞吞噬碎片、日蚀星系行星、皇室紫金王冠+激光光翼、绯红圣晶花簇、激光扫描光幕、狂暴落雷电弧、毒液气泡），换弹特效同步去光环化！',
+  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v73.0 藏品搜索与品质排序 + 全7款近战刀具3D模型与图片彻底重做：①藏品页新增实时搜索框与品质排序（默认品质高→低：究极典藏>至臻典藏>卓越>极品>精良，支持低→高与已拥有优先）；②全部7款近战刀具采用真实贝塞尔曲面挤出、镂空指环/血槽与高光金属刃缘彻底重做；③藏品与奖池所有刀皮卡片全面升级为全新3D实拍影棚高清缩略图！',
   autoPopupInstaller: true
 };
 const GM_ADMIN_KEY = String(process.env.GM_ADMIN_KEY || 'DELTA666').trim();
