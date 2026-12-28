@@ -22,12 +22,12 @@ const SOCIAL_DB_PATH = path.join(DATA_DIR, 'social_db.json');
 // Serves the latest APK directly from Render Singapore RAM cache (/api/download-apk) so China players download without VPN!
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://deltaforce-mp-server.onrender.com';
 const APP_VERSION_FALLBACK = {
-  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '79', 10),
-  versionName: process.env.LATEST_VERSION_NAME || '69.0.0',
+  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '80', 10),
+  versionName: process.env.LATEST_VERSION_NAME || '70.0.0',
   downloadUrl: `${PUBLIC_BASE_URL}/api/download-apk`,
   githubApkUrl: process.env.LATEST_APK_URL || 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest/download/DeltaForce-ZeroDam-latest.apk',
   releasePageUrl: 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest',
-  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v69.0 背包防重叠 & 队友可见枪械检视 & 技能手部动画修复：①升级背包/胸挂/口袋/战利品箱网格防重叠排布，彻底杜绝联机物品重叠；②新增枪械与转刀检视联机同步，队友第三人称视角实时可见你的检视动作；③修复无人机/数据飞刀/钩爪/推进等干员技能手部往前冲穿帮问题！',
+  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v70.0 玩家自由交易行 & 多选出售 & 变卖物检视同步 & 聊天永不清零：①仓库点击「出售」支持打勾多选批量一键出售；②长按或点击变卖物支持自定义调价(从低到高)上架云端玩家交易行，其他玩家可按低价到高价直接购买，售出货款自动发到卖家邮箱；③局内检视变卖物(大红/高价值)队友第三人称3D视角实时可见；④世界与私聊记录本地+云端双持久化永不清零！',
   autoPopupInstaller: true
 };
 const GM_ADMIN_KEY = String(process.env.GM_ADMIN_KEY || 'DELTA666').trim();
@@ -166,8 +166,9 @@ const claimedGlobalByUid = new Map();// uid -> Set(mailId)
 const gmDispatchLog = [];            // last 50 GM mail dispatches
 
 // Global & Private Chat History (in-memory ring buffers)
-const worldChatHistory = [];      // last 40 world lobby messages
-const privateChats = new Map();   // "uidA|uidB" -> last 40 private messages
+const worldChatHistory = [];      // persisted world lobby messages (up to 150)
+const privateChats = new Map();   // "uidA|uidB" -> persisted private messages (up to 100)
+const playerMarketListings = [];  // Cloud Player-to-Player Auction Listings (sorted low->high!)
 
 function getPrivateChatKey(uid1, uid2) {
   return [String(uid1 || ''), String(uid2 || '')].sort().join('|');
@@ -272,7 +273,18 @@ function loadSocialDb() {
     if (Array.isArray(parsed.gmLog)) {
       gmDispatchLog.push(...parsed.gmLog.slice(-50));
     }
-    console.log(`[DB] Loaded ${usersByUid.size} operators, ${cloudSavesByUid.size} cloud saves, ${mailboxesByName.size} mailboxes`);
+    if (Array.isArray(parsed.worldChat)) {
+      worldChatHistory.push(...parsed.worldChat.slice(-150));
+    }
+    if (parsed.privateChats && typeof parsed.privateChats === 'object') {
+      Object.keys(parsed.privateChats).forEach(k => {
+        if (Array.isArray(parsed.privateChats[k])) privateChats.set(k, parsed.privateChats[k].slice(-100));
+      });
+    }
+    if (Array.isArray(parsed.playerMarketListings)) {
+      playerMarketListings.push(...parsed.playerMarketListings.slice(-200));
+    }
+    console.log(`[DB] Loaded ${usersByUid.size} operators, ${cloudSavesByUid.size} cloud saves, ${mailboxesByName.size} mailboxes, ${playerMarketListings.length} market listings`);
   } catch (e) {
     console.log('[DB] Skip load:', e.message);
   }
@@ -306,8 +318,13 @@ function scheduleSaveDb() {
       for (const [k, v] of mailboxesByName.entries()) mailboxes[k] = v.slice(-60);
       const claimedGlobal = {};
       for (const [k, v] of claimedGlobalByUid.entries()) claimedGlobal[k] = Array.from(v).slice(-60);
+      const privChatObj = {};
+      for (const [k, v] of privateChats.entries()) privChatObj[k] = v.slice(-100);
       fs.writeFileSync(SOCIAL_DB_PATH, JSON.stringify({
         updatedAt: Date.now(),
+        worldChat: worldChatHistory.slice(-150),
+        privateChats: privChatObj,
+        playerMarketListings: playerMarketListings.slice(-200),
         users,
         cloudSaves,
         mailboxes,
@@ -1349,7 +1366,8 @@ function handleMessage(client, rawText) {
       ts: now
     };
     worldChatHistory.push(entry);
-    if (worldChatHistory.length > 40) worldChatHistory.shift();
+    if (worldChatHistory.length > 150) worldChatHistory.shift();
+    scheduleSaveDb();
     broadcastAll(entry);
     return;
   }
@@ -1395,7 +1413,8 @@ function handleMessage(client, rawText) {
     let hist = privateChats.get(key);
     if (!hist) { hist = []; privateChats.set(key, hist); }
     hist.push(entry);
-    if (hist.length > 40) hist.shift();
+    if (hist.length > 100) hist.shift();
+    scheduleSaveDb();
 
     sendJson(client, entry);
     const targetClient = onlineByUid.get(targetRec.uid);
@@ -1822,6 +1841,78 @@ function handleMessage(client, rawText) {
       text,
       ts: Date.now()
     });
+  } else if (msg.type === 'market_get_listings') {
+    const sorted = playerMarketListings.slice().sort((a, b) => (a.price || 0) - (b.price || 0));
+    sendJson(client, { type: 'market_listings', listings: sorted });
+    return;
+  } else if (msg.type === 'market_list_item') {
+    if (!client.uid || !msg.item) return;
+    const baseVal = Math.max(500, Math.round(Number(msg.item.value) || 10000));
+    const minP = Math.max(200, Math.round(baseVal * 0.5));
+    const maxP = Math.round(baseVal * 3.0);
+    const price = Math.max(minP, Math.min(maxP, Math.round(Number(msg.price) || baseVal)));
+    const listing = {
+      id: 'mk_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
+      sellerUid: client.uid,
+      sellerName: client.name || '特战干员',
+      item: msg.item,
+      price,
+      baseVal,
+      listedAt: Date.now()
+    };
+    playerMarketListings.push(listing);
+    if (playerMarketListings.length > 200) playerMarketListings.shift();
+    scheduleSaveDb();
+    const sorted = playerMarketListings.slice().sort((a, b) => (a.price || 0) - (b.price || 0));
+    sendJson(client, { type: 'market_list_result', ok: true, listing, listings: sorted });
+    // Broadcast updated market to all connected lobby clients
+    wss.clients.forEach(c => { if (c.readyState === 1 && c !== client) sendJson(c, { type: 'market_listings', listings: sorted }); });
+    return;
+  } else if (msg.type === 'market_buy_item') {
+    if (!client.uid || !msg.listingId) return;
+    const idx = playerMarketListings.findIndex(l => l.id === msg.listingId);
+    if (idx === -1) {
+      sendJson(client, { type: 'market_buy_result', ok: false, error: '该商品已被其他玩家抢先买走！' });
+      return;
+    }
+    const listing = playerMarketListings[idx];
+    if (listing.sellerUid === client.uid) {
+      // Seller cancelling/reclaiming their own listing -> return item free!
+      playerMarketListings.splice(idx, 1);
+      scheduleSaveDb();
+      const sorted = playerMarketListings.slice().sort((a, b) => (a.price || 0) - (b.price || 0));
+      sendJson(client, { type: 'market_buy_result', ok: true, reclaimed: true, listing, listings: sorted });
+      wss.clients.forEach(c => { if (c.readyState === 1 && c !== client) sendJson(c, { type: 'market_listings', listings: sorted }); });
+      return;
+    }
+    playerMarketListings.splice(idx, 1);
+    // Deliver sale proceeds straight to seller's in-game Mailbox so offline sellers get paid too!
+    const sellerKey = String(listing.sellerName || '').trim().toLowerCase();
+    if (sellerKey) {
+      let box = mailboxesByName.get(sellerKey);
+      if (!box) { box = []; mailboxesByName.set(sellerKey, box); }
+      const mailObj = {
+        id: 'sale_' + Date.now().toString(36),
+        title: `💰 交易行售出：${(listing.item && listing.item.name) || '物品'}`,
+        body: `玩家【${client.name || '干员'}】以 ₡${listing.price.toLocaleString()} 购买了您上架的【${(listing.item && listing.item.name) || '物资'}】，货款已送达邮箱！`,
+        sender: '猎隼交易行结算中心',
+        ts: Date.now(),
+        claimed: false,
+        rewards: { cash: listing.price }
+      };
+      box.push(mailObj);
+      if (box.length > 60) box.shift();
+      // Notify seller live if online
+      const sellerClient = onlineByUid.get(listing.sellerUid);
+      if (sellerClient && sellerClient.readyState === 1) {
+        sendJson(sellerClient, { type: 'mail_new', mail: mailObj });
+      }
+    }
+    scheduleSaveDb();
+    const sorted = playerMarketListings.slice().sort((a, b) => (a.price || 0) - (b.price || 0));
+    sendJson(client, { type: 'market_buy_result', ok: true, reclaimed: false, listing, listings: sorted });
+    wss.clients.forEach(c => { if (c.readyState === 1 && c !== client) sendJson(c, { type: 'market_listings', listings: sorted }); });
+    return;
   } else if (msg.type === 'match_return') {
     room.inMatch = false;
     client.status = 'room';
