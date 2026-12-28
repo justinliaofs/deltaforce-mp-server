@@ -22,12 +22,12 @@ const SOCIAL_DB_PATH = path.join(DATA_DIR, 'social_db.json');
 // Serves the latest APK directly from Render Singapore RAM cache (/api/download-apk) so China players download without VPN!
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://deltaforce-mp-server.onrender.com';
 const APP_VERSION_FALLBACK = {
-  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '73', 10),
-  versionName: process.env.LATEST_VERSION_NAME || '63.0.0',
+  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '74', 10),
+  versionName: process.env.LATEST_VERSION_NAME || '64.0.0',
   downloadUrl: `${PUBLIC_BASE_URL}/api/download-apk`,
   githubApkUrl: process.env.LATEST_APK_URL || 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest/download/DeltaForce-ZeroDam-latest.apk',
   releasePageUrl: 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest',
-  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v63.0 回档原版特战干员模型 & 面部正前方朝向校准 & 默认最高画质：①回档至经典原版7大特战干员3D模型(彻底移除外部GLB怪胎模型)，精准校准所有干员/队友/人机面部贴图朝向正前方(-Z)，不再侧头歪脸；②默认画面品质恢复为【高清·最高画质】(支持极速/流畅/均衡/高清自由切换)；③完整保留v62.0紧凑14px准星命中反馈与纯国内高速STUN+开局P2P直连低延迟优化！',
+  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v64.0 删除贴图人脸 & 双臂精准贴枪IK+全套手部动画：①彻底删除所有干员与人机的贴图皮肤人脸，统一为哑光暗色针织战术巴拉克拉法面罩；②全新引入零分配双骨解析手臂IK算法，大厅待机/移动射击/压枪后坐力/切枪/近战挥刀全程双手精准贴合枪械握把与护木；③新增大厅周期性战术检枪验弹匣手部动画与4段式换弹手部动画(拔匣→胸挂取弹→拍匣→拉机柄)！',
   autoPopupInstaller: true
 };
 const GM_ADMIN_KEY = String(process.env.GM_ADMIN_KEY || 'DELTA666').trim();
