@@ -22,12 +22,12 @@ const SOCIAL_DB_PATH = path.join(DATA_DIR, 'social_db.json');
 // Serves the latest APK directly from Render Singapore RAM cache (/api/download-apk) so China players download without VPN!
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://deltaforce-mp-server.onrender.com';
 const APP_VERSION_FALLBACK = {
-  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '83', 10),
-  versionName: process.env.LATEST_VERSION_NAME || '73.0.0',
+  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '84', 10),
+  versionName: process.env.LATEST_VERSION_NAME || '74.0.0',
   downloadUrl: `${PUBLIC_BASE_URL}/api/download-apk`,
   githubApkUrl: process.env.LATEST_APK_URL || 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest/download/DeltaForce-ZeroDam-latest.apk',
   releasePageUrl: 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest',
-  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v73.0 藏品搜索与品质排序 + 全7款近战刀具3D模型与图片彻底重做：①藏品页新增实时搜索框与品质排序（默认品质高→低：究极典藏>至臻典藏>卓越>极品>精良，支持低→高与已拥有优先）；②全部7款近战刀具采用真实贝塞尔曲面挤出、镂空指环/血槽与高光金属刃缘彻底重做；③藏品与奖池所有刀皮卡片全面升级为全新3D实拍影棚高清缩略图！',
+  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v74.0 纯净干员技能投掷物 + 全7款近战刀具三角洲同款切刀/转刀/检视动画：①彻底移除所有非干员技能的普通手雷/烟雾弹（局内HUD、背包、商店、地图容器与人机掉落全面清理），仅保留干员专属技能投掷物；②全部7款近战刀具重做独立连贯切刀、指环/双柄/抛接连续转刀与3.2秒三段式检视动画！',
   autoPopupInstaller: true
 };
 const GM_ADMIN_KEY = String(process.env.GM_ADMIN_KEY || 'DELTA666').trim();
