@@ -22,12 +22,12 @@ const SOCIAL_DB_PATH = path.join(DATA_DIR, 'social_db.json');
 // Serves the latest APK directly from Render Singapore RAM cache (/api/download-apk) so China players download without VPN!
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://deltaforce-mp-server.onrender.com';
 const APP_VERSION_FALLBACK = {
-  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '80', 10),
-  versionName: process.env.LATEST_VERSION_NAME || '70.0.0',
+  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '81', 10),
+  versionName: process.env.LATEST_VERSION_NAME || '71.0.0',
   downloadUrl: `${PUBLIC_BASE_URL}/api/download-apk`,
   githubApkUrl: process.env.LATEST_APK_URL || 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest/download/DeltaForce-ZeroDam-latest.apk',
   releasePageUrl: 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest',
-  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v70.0 玩家自由交易行 & 多选出售 & 变卖物检视同步 & 聊天永不清零：①仓库点击「出售」支持打勾多选批量一键出售；②长按或点击变卖物支持自定义调价(从低到高)上架云端玩家交易行，其他玩家可按低价到高价直接购买，售出货款自动发到卖家邮箱；③局内检视变卖物(大红/高价值)队友第三人称3D视角实时可见；④世界与私聊记录本地+云端双持久化永不清零！',
+  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v71.0 究极典藏6大科幻特效皮肤（专属3D建模+专属换弹+打击特效+终结光柱）：新增【M4A1-紫金圣辉·耀光 / K416-掠影魔镰·幽冥 / AKM-奇点黑洞·湮灭 / SCAR-H-离子核芯·超导 / AWM-古树晶灵·复苏 / M250-混沌序曲·裂雷】！每把配备专属3D悬浮外设组件、独立换弹动作与3D全息换弹特效/科幻音效、独立打击爆发特效、专属彩色弹道及淘汰终结光柱！',
   autoPopupInstaller: true
 };
 const GM_ADMIN_KEY = String(process.env.GM_ADMIN_KEY || 'DELTA666').trim();
@@ -2258,6 +2258,12 @@ function buildGmAdminHtml() {
         <div id="pane-skin" class="pane">
           <div class="row">
             <select id="sel-gunskin">
+              <option value="val_prime|M4A1-紫金圣辉·耀光">✨ M4A1-紫金圣辉·耀光 [究极典藏·专属换弹/打击]</option>
+              <option value="val_reaver|K416-掠影魔镰·幽冥">✨ K416-掠影魔镰·幽冥 [究极典藏·念力换弹/打击]</option>
+              <option value="val_singularity|AKM-奇点黑洞·湮灭">✨ AKM-奇点黑洞·湮灭 [究极典藏·黑洞换弹/打击]</option>
+              <option value="val_ion|SCAR-H-离子核芯·超导">✨ SCAR-H-离子核芯·超导 [究极典藏·核芯换弹/打击]</option>
+              <option value="val_gaia|AWM-古树晶灵·复苏">✨ AWM-古树晶灵·复苏 [究极典藏·晶灵换弹/打击]</option>
+              <option value="val_chaos|M250-混沌序曲·裂雷">✨ M250-混沌序曲·裂雷 [究极典藏·裂雷换弹/打击]</option>
               <option value="arcade_s2|M250-星穹脉冲·幻影">🔫 M250-星穹脉冲·幻影 [至臻红]</option>
               <option value="mythic_dragon|M4A1-炽焰龙鳞·焚天">🔫 M4A1-炽焰龙鳞·焚天 [至臻红]</option>
               <option value="mythic_void|K416-虚空量子·蚀影">🔫 K416-虚空量子·蚀影 [至臻红]</option>
@@ -2369,7 +2375,7 @@ function addSkin(type, selId) {
 }
 function addAllSkinsPack() {
   if (!cart.some(c => c.type === 'all_skins')) {
-    cart.push({ type: 'all_skins', label: '✨ 全图鉴皮肤大礼包（全部60款枪皮 + 全部近战刀皮）', rarity: 'red' });
+    cart.push({ type: 'all_skins', label: '✨ 全图鉴皮肤大礼包（全部66款枪皮 + 全部近战刀皮）', rarity: 'red' });
     renderCart();
   }
 }
