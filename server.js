@@ -22,12 +22,12 @@ const SOCIAL_DB_PATH = path.join(DATA_DIR, 'social_db.json');
 // Serves the latest APK directly from Render Singapore RAM cache (/api/download-apk) so China players download without VPN!
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://deltaforce-mp-server.onrender.com';
 const APP_VERSION_FALLBACK = {
-  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '74', 10),
-  versionName: process.env.LATEST_VERSION_NAME || '64.0.0',
+  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '75', 10),
+  versionName: process.env.LATEST_VERSION_NAME || '65.0.0',
   downloadUrl: `${PUBLIC_BASE_URL}/api/download-apk`,
   githubApkUrl: process.env.LATEST_APK_URL || 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest/download/DeltaForce-ZeroDam-latest.apk',
   releasePageUrl: 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest',
-  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v64.0 删除贴图人脸 & 双臂精准贴枪IK+全套手部动画：①彻底删除所有干员与人机的贴图皮肤人脸，统一为哑光暗色针织战术巴拉克拉法面罩；②全新引入零分配双骨解析手臂IK算法，大厅待机/移动射击/压枪后坐力/切枪/近战挥刀全程双手精准贴合枪械握把与护木；③新增大厅周期性战术检枪验弹匣手部动画与4段式换弹手部动画(拔匣→胸挂取弹→拍匣→拉机柄)！',
+  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v65.0 应用商店发布级全面打磨：①藏品60款典藏枪皮全部升级为完整3D实时渲染略览图(枪托至枪口完整展示)；②彻底修复移动端GPU高光反光导致枪身与墙面发黑问题(开启highp精度+柔和环境反射)；③重做局内第一人称双手握枪姿态与队友第三人称瞄准/冲刺/换弹视角；④新增多节点智能就近选服与国内超低延迟P2P直连管理面板，并适配全面屏挖孔安全区！',
   autoPopupInstaller: true
 };
 const GM_ADMIN_KEY = String(process.env.GM_ADMIN_KEY || 'DELTA666').trim();
@@ -2413,6 +2413,15 @@ const server = http.createServer((req, res) => {
     'Content-Type': 'application/json; charset=utf-8',
     'Access-Control-Allow-Origin': '*'
   });
+  if (urlPath === '/api/ping' || urlPath === '/ping') {
+    res.writeHead(200, {
+      'Content-Type': 'text/plain; charset=utf-8',
+      'Cache-Control': 'no-store',
+      'Access-Control-Allow-Origin': '*'
+    });
+    res.end('ok');
+    return;
+  }
   if (urlPath === '/api/version' || urlPath === '/version') {
     refreshGithubLatestRelease(false);
     res.end(JSON.stringify(Object.assign({ ok: true, serverTime: Date.now() }, cachedLatestApp)));
