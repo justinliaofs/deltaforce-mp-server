@@ -22,12 +22,12 @@ const SOCIAL_DB_PATH = path.join(DATA_DIR, 'social_db.json');
 // Serves the latest APK directly from Render Singapore RAM cache (/api/download-apk) so China players download without VPN!
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://deltaforce-mp-server.onrender.com';
 const APP_VERSION_FALLBACK = {
-  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '87', 10),
-  versionName: process.env.LATEST_VERSION_NAME || '77.0.0',
+  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '88', 10),
+  versionName: process.env.LATEST_VERSION_NAME || '78.0.0',
   downloadUrl: `${PUBLIC_BASE_URL}/api/download-apk`,
   githubApkUrl: process.env.LATEST_APK_URL || 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest/download/DeltaForce-ZeroDam-latest.apk',
   releasePageUrl: 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest',
-  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v77.0 恢复战局10秒真人匹配（单人及好友组队选择常规地图点击开始行动后均自动进入10秒先对手后队友匹配队列，满真人立即开局，10秒自动补齐进局；1v1木板单挑保持2人直连开局）！',
+  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v78.0 修复3.5倍镜/6倍镜/8倍镜调距UI重叠问题：移除与顶部罗盘/靶场横幅重叠的冗余调距按钮，将变倍滑块移至倍镜左侧独立安全区（不遮挡右侧技能栏与左侧小地图），并抬高倍镜内倍率标签避免与武器栏重叠！',
   autoPopupInstaller: true
 };
 const GM_ADMIN_KEY = String(process.env.GM_ADMIN_KEY || 'DELTA666').trim();
