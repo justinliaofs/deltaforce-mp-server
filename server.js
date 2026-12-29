@@ -22,12 +22,12 @@ const SOCIAL_DB_PATH = path.join(DATA_DIR, 'social_db.json');
 // Serves the latest APK directly from Render Singapore RAM cache (/api/download-apk) so China players download without VPN!
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://deltaforce-mp-server.onrender.com';
 const APP_VERSION_FALLBACK = {
-  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '90', 10),
-  versionName: process.env.LATEST_VERSION_NAME || '80.0.0',
+  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '91', 10),
+  versionName: process.env.LATEST_VERSION_NAME || '81.0.0',
   downloadUrl: `${PUBLIC_BASE_URL}/api/download-apk`,
   githubApkUrl: process.env.LATEST_APK_URL || 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest/download/DeltaForce-ZeroDam-latest.apk',
   releasePageUrl: 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest',
-  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v80.0 击杀真人盒子升级为三角洲干员全套战利品格式（完整掉落对方带入与拾取的全部枪械/头甲/胸挂/口袋/背包物资与身份牌，安全箱不掉落）+ 修复匹配打完自动把陌生人拉进队伍问题（匹配局结束后自动解散，不自动组队，队员可随时一键退队）！',
+  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v81.0 仓库左侧背包、胸挂、口袋全面升级为真实二维多格空间网格：2×2头甲/3×2枪械/2×3大红按真实格数跨格显示完整高清图标（与仓库库存完全一致），并支持长按拖动与点击旋转！',
   autoPopupInstaller: true
 };
 const GM_ADMIN_KEY = String(process.env.GM_ADMIN_KEY || 'DELTA666').trim();
