@@ -22,12 +22,12 @@ const SOCIAL_DB_PATH = path.join(DATA_DIR, 'social_db.json');
 // Serves the latest APK directly from Render Singapore RAM cache (/api/download-apk) so China players download without VPN!
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://deltaforce-mp-server.onrender.com';
 const APP_VERSION_FALLBACK = {
-  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '89', 10),
-  versionName: process.env.LATEST_VERSION_NAME || '79.0.0',
+  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '90', 10),
+  versionName: process.env.LATEST_VERSION_NAME || '80.0.0',
   downloadUrl: `${PUBLIC_BASE_URL}/api/download-apk`,
   githubApkUrl: process.env.LATEST_APK_URL || 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest/download/DeltaForce-ZeroDam-latest.apk',
   releasePageUrl: 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest',
-  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v79.0 倍镜调距滑块彻底修复并升级无极变倍拖动(移至HUD顶层不再被视角层吞噬触控) + 联机60Hz全画面同步(切刀/刀皮/头甲/枪火弹着点/探头/开镜/换弹全同步) + 扩展12组中国及亚太STUN直连穿透节点加速国内P2P低延迟直连！',
+  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v80.0 击杀真人盒子升级为三角洲干员全套战利品格式（完整掉落对方带入与拾取的全部枪械/头甲/胸挂/口袋/背包物资与身份牌，安全箱不掉落）+ 修复匹配打完自动把陌生人拉进队伍问题（匹配局结束后自动解散，不自动组队，队员可随时一键退队）！',
   autoPopupInstaller: true
 };
 const GM_ADMIN_KEY = String(process.env.GM_ADMIN_KEY || 'DELTA666').trim();
@@ -926,6 +926,7 @@ function launchMatchmakingQueue(q, reason) {
     mapId: q.mapId,
     mapTheme: q.mapTheme,
     isPublic: false,
+    isMatchmade: true,
     inMatch: true,
     createdAt: Date.now(),
     clients: new Map()
@@ -974,6 +975,7 @@ function launchMatchmakingQueue(q, reason) {
   broadcastRoom(matchRoom, {
     type: 'match_start',
     roomCode: code,
+    isMatchmade: true,
     seed,
     botCount,
     mapId: q.mapId,
@@ -1914,6 +1916,14 @@ function handleMessage(client, rawText) {
     wss.clients.forEach(c => { if (c.readyState === 1 && c !== client) sendJson(c, { type: 'market_listings', listings: sorted }); });
     return;
   } else if (msg.type === 'match_return') {
+    if (room.isMatchmade) {
+      // Temporary matchmade room: leave automatically on return to lobby so matched opponents/strangers NEVER get auto-pulled into your squad!
+      leaveCurrentRoom(client);
+      client.status = 'lobby';
+      sendJson(client, { type: 'room_left' });
+      if (client.uid) notifyFriendsPresence(client.uid);
+      return;
+    }
     room.inMatch = false;
     client.status = 'room';
     if (client.uid) notifyFriendsPresence(client.uid);
