@@ -22,12 +22,12 @@ const SOCIAL_DB_PATH = path.join(DATA_DIR, 'social_db.json');
 // Serves the latest APK directly from Render Singapore RAM cache (/api/download-apk) so China players download without VPN!
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://deltaforce-mp-server.onrender.com';
 const APP_VERSION_FALLBACK = {
-  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '86', 10),
-  versionName: process.env.LATEST_VERSION_NAME || '76.0.0',
+  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '87', 10),
+  versionName: process.env.LATEST_VERSION_NAME || '77.0.0',
   downloadUrl: `${PUBLIC_BASE_URL}/api/download-apk`,
   githubApkUrl: process.env.LATEST_APK_URL || 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest/download/DeltaForce-ZeroDam-latest.apk',
   releasePageUrl: 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest',
-  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v76.0 修复第一人称战术手套与手臂前臂脱节问题：前臂作战服袖管改为以腕部关节中心为锚点无缝衔接手套袖口，换弹/检视/切刀/开镜全动作一体相连！',
+  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v77.0 恢复战局10秒真人匹配（单人及好友组队选择常规地图点击开始行动后均自动进入10秒先对手后队友匹配队列，满真人立即开局，10秒自动补齐进局；1v1木板单挑保持2人直连开局）！',
   autoPopupInstaller: true
 };
 const GM_ADMIN_KEY = String(process.env.GM_ADMIN_KEY || 'DELTA666').trim();
