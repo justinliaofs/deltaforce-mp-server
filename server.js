@@ -22,12 +22,12 @@ const SOCIAL_DB_PATH = path.join(DATA_DIR, 'social_db.json');
 // Serves the latest APK directly from Render Singapore RAM cache (/api/download-apk) so China players download without VPN!
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://deltaforce-mp-server.onrender.com';
 const APP_VERSION_FALLBACK = {
-  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '84', 10),
-  versionName: process.env.LATEST_VERSION_NAME || '74.0.0',
+  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '85', 10),
+  versionName: process.env.LATEST_VERSION_NAME || '75.0.0',
   downloadUrl: `${PUBLIC_BASE_URL}/api/download-apk`,
   githubApkUrl: process.env.LATEST_APK_URL || 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest/download/DeltaForce-ZeroDam-latest.apk',
   releasePageUrl: 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest',
-  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v74.0 纯净干员技能投掷物 + 全7款近战刀具三角洲同款切刀/转刀/检视动画：①彻底移除所有非干员技能的普通手雷/烟雾弹（局内HUD、背包、商店、地图容器与人机掉落全面清理），仅保留干员专属技能投掷物；②全部7款近战刀具重做独立连贯切刀、指环/双柄/抛接连续转刀与3.2秒三段式检视动画！',
+  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v75.0 1v1木板单挑回合结束严格禁火与主控权威同步(杜绝回合错位) + 黑洞等枪皮特效侧置(0遮挡瞄准镜) + 全场景真实质感与近远景清晰度统一升级 + 全66款枪皮CNC金属质感全面精修！',
   autoPopupInstaller: true
 };
 const GM_ADMIN_KEY = String(process.env.GM_ADMIN_KEY || 'DELTA666').trim();
@@ -1969,6 +1969,7 @@ function handleMessage(client, rawText) {
     msg.type === 's' ||
     msg.type === 'state' ||
     msg.type === 'duel_round_end' ||
+    msg.type === 'duel_round_sync' ||
     msg.type === 'inspect' ||
     msg.type === 'bs' ||
     msg.type === 'bot_sync' ||
@@ -1993,6 +1994,8 @@ function handleMessage(client, rawText) {
     const excludeSender = (
       msg.type === 's' ||
       msg.type === 'state' ||
+      msg.type === 'duel_round_end' ||
+      msg.type === 'duel_round_sync' ||
       msg.type === 'bs' ||
       msg.type === 'bot_sync' ||
       msg.type === 'vehicle_sync' ||
