@@ -22,12 +22,12 @@ const SOCIAL_DB_PATH = path.join(DATA_DIR, 'social_db.json');
 // Serves the latest APK directly from Render Singapore RAM cache (/api/download-apk) so China players download without VPN!
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://deltaforce-mp-server.onrender.com';
 const APP_VERSION_FALLBACK = {
-  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '93', 10),
-  versionName: process.env.LATEST_VERSION_NAME || '83.0.0',
+  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '94', 10),
+  versionName: process.env.LATEST_VERSION_NAME || '84.0.0',
   downloadUrl: `${PUBLIC_BASE_URL}/api/download-apk`,
   githubApkUrl: process.env.LATEST_APK_URL || 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest/download/DeltaForce-ZeroDam-latest.apk',
   releasePageUrl: 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest',
-  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v83.0 动作连贯性与全建模精雕大更新：全动作统一丝滑衔接过渡（腰射/开镜/换弹/检视/冲刺/切枪零顿挫），全部枪械新增10槽皮卡汀尼导轨/快慢机/空仓挂机/抛壳挡板/助推器/M-LOK散热孔/精密扳机，全部66款枪皮新增侧轨专属金属雕饰与发光灯条，全7款刀皮升级拉丝钢纹/Torx钛合金轴钉/刀背防滑齿，全部人物新增3D胸挂弹匣袋/肩部PTT/大腿枪套/战术护膝！',
+  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v84.0 拟真手持弹匣换弹与仓库长按拖动修复：第一人称换弹重构为5段真实持匣流程（左手抓握弹匣→拔出旧匣→手持新弹匣对准插入弹匣井→掌拍到位→拉枪机归位），同时修复仓库变卖物长按误弹上架交易行问题，长按变卖物现已100%流畅拖动摆放（点开详情可上架交易行）！',
   autoPopupInstaller: true
 };
 const GM_ADMIN_KEY = String(process.env.GM_ADMIN_KEY || 'DELTA666').trim();
