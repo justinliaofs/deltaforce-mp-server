@@ -22,12 +22,12 @@ const SOCIAL_DB_PATH = path.join(DATA_DIR, 'social_db.json');
 // Serves the latest APK directly from Render Singapore RAM cache (/api/download-apk) so China players download without VPN!
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://deltaforce-mp-server.onrender.com';
 const APP_VERSION_FALLBACK = {
-  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '91', 10),
-  versionName: process.env.LATEST_VERSION_NAME || '81.0.0',
+  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '92', 10),
+  versionName: process.env.LATEST_VERSION_NAME || '82.0.0',
   downloadUrl: `${PUBLIC_BASE_URL}/api/download-apk`,
   githubApkUrl: process.env.LATEST_APK_URL || 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest/download/DeltaForce-ZeroDam-latest.apk',
   releasePageUrl: 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest',
-  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v81.0 仓库左侧背包、胸挂、口袋全面升级为真实二维多格空间网格：2×2头甲/3×2枪械/2×3大红按真实格数跨格显示完整高清图标（与仓库库存完全一致），并支持长按拖动与点击旋转！',
+  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v82.0 全面写实与打击手感重塑：第一人称枪械升级二阶阻尼弹簧物理（转向惯性/后坐力回弹/落地缓震/开镜贴腮倾角/动态枪口火光），第三人称人物新增启停惯性前倾与头部水平稳定，全局ACES电影级三点光照与全枪械CNC金属/磨砂聚合物/实木PBR材质全面升级！',
   autoPopupInstaller: true
 };
 const GM_ADMIN_KEY = String(process.env.GM_ADMIN_KEY || 'DELTA666').trim();
