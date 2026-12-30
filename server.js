@@ -22,12 +22,12 @@ const SOCIAL_DB_PATH = path.join(DATA_DIR, 'social_db.json');
 // Serves the latest APK directly from Render Singapore RAM cache (/api/download-apk) so China players download without VPN!
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://deltaforce-mp-server.onrender.com';
 const APP_VERSION_FALLBACK = {
-  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '101', 10),
-  versionName: process.env.LATEST_VERSION_NAME || '91.0.0',
+  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '102', 10),
+  versionName: process.env.LATEST_VERSION_NAME || '92.0.0',
   downloadUrl: `${PUBLIC_BASE_URL}/api/download-apk`,
   githubApkUrl: process.env.LATEST_APK_URL || 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest/download/DeltaForce-ZeroDam-latest.apk',
   releasePageUrl: 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest',
-  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v91.0 全部132种变卖物实装Nano Banana高清实拍级外观图，并为全部33种大红变卖物（含16种新增大红）打造各自专属3D检视建模与独特检视动画！',
+  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v92.0 奖池全面升级实时3D检视图：枪皮奖池、刀皮奖池与单抽/十连开奖界面全部改为480×240高清实时3D模型渲染，点击任意奖励直达3D旋转特效检视台！',
   autoPopupInstaller: true
 };
 const GM_ADMIN_KEY = String(process.env.GM_ADMIN_KEY || 'DELTA666').trim();
