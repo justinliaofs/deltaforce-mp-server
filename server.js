@@ -22,12 +22,12 @@ const SOCIAL_DB_PATH = path.join(DATA_DIR, 'social_db.json');
 // Serves the latest APK directly from Render Singapore RAM cache (/api/download-apk) so China players download without VPN!
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://deltaforce-mp-server.onrender.com';
 const APP_VERSION_FALLBACK = {
-  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '98', 10),
-  versionName: process.env.LATEST_VERSION_NAME || '88.0.0',
+  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '99', 10),
+  versionName: process.env.LATEST_VERSION_NAME || '89.0.0',
   downloadUrl: `${PUBLIC_BASE_URL}/api/download-apk`,
   githubApkUrl: process.env.LATEST_APK_URL || 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest/download/DeltaForce-ZeroDam-latest.apk',
   releasePageUrl: 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest',
-  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v88.0 真正整包/整胸挂脱下丢弃：一键丢包与一键丢胸挂（均支持长按卡片右滑丢弃），连同背包/胸挂本体与内部100%一模一样的真实物资一起丢到3D地面，支持一键整包背回/整件穿回！',
+  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v89.0 紧急修复丢包/丢胸挂再背回后背包第一行高度被压缩（1x1物品被压扁成细条）的网格渲染Bug，所有格子严格恢复1:1正方形显示！',
   autoPopupInstaller: true
 };
 const GM_ADMIN_KEY = String(process.env.GM_ADMIN_KEY || 'DELTA666').trim();
