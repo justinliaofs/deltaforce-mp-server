@@ -22,12 +22,12 @@ const SOCIAL_DB_PATH = path.join(DATA_DIR, 'social_db.json');
 // Serves the latest APK directly from Render Singapore RAM cache (/api/download-apk) so China players download without VPN!
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://deltaforce-mp-server.onrender.com';
 const APP_VERSION_FALLBACK = {
-  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '96', 10),
-  versionName: process.env.LATEST_VERSION_NAME || '86.0.0',
+  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '97', 10),
+  versionName: process.env.LATEST_VERSION_NAME || '87.0.0',
   downloadUrl: `${PUBLIC_BASE_URL}/api/download-apk`,
   githubApkUrl: process.env.LATEST_APK_URL || 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest/download/DeltaForce-ZeroDam-latest.apk',
   releasePageUrl: 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest',
-  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v86.0 人物曲面精雕去方块重塑：全面启用全干员/队友/联机真人/首领32段高模平滑人体曲线，将肩甲/战术半面罩/Crye护膝/作战靴/胸挂配件全部升级为曲面贴合与倒角装甲，彻底消除生硬方块像素感！',
+  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v87.0 对局内一键整包丢弃（支持长按背包卡片右滑丢包）、胸挂/口袋/背包全区自由长按拖动整理修复，并全面重塑侦察位干员（苍瞳/幽码）3D精雕建模！',
   autoPopupInstaller: true
 };
 const GM_ADMIN_KEY = String(process.env.GM_ADMIN_KEY || 'DELTA666').trim();
