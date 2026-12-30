@@ -22,12 +22,12 @@ const SOCIAL_DB_PATH = path.join(DATA_DIR, 'social_db.json');
 // Serves the latest APK directly from Render Singapore RAM cache (/api/download-apk) so China players download without VPN!
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://deltaforce-mp-server.onrender.com';
 const APP_VERSION_FALLBACK = {
-  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '100', 10),
-  versionName: process.env.LATEST_VERSION_NAME || '90.0.0',
+  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '101', 10),
+  versionName: process.env.LATEST_VERSION_NAME || '91.0.0',
   downloadUrl: `${PUBLIC_BASE_URL}/api/download-apk`,
   githubApkUrl: process.env.LATEST_APK_URL || 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest/download/DeltaForce-ZeroDam-latest.apk',
   releasePageUrl: 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest',
-  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v90.0 新增108种全新变卖物（总计132种全品质战利品）、升级2048×1024物理大气天空与动态流动云层、升级PCF柔和真实自然光影与环境反射，并全面提升大厅与检视原生HiDPI高清像素！',
+  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v91.0 全部132种变卖物实装Nano Banana高清实拍级外观图，并为全部33种大红变卖物（含16种新增大红）打造各自专属3D检视建模与独特检视动画！',
   autoPopupInstaller: true
 };
 const GM_ADMIN_KEY = String(process.env.GM_ADMIN_KEY || 'DELTA666').trim();
