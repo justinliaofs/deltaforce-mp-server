@@ -22,12 +22,12 @@ const SOCIAL_DB_PATH = path.join(DATA_DIR, 'social_db.json');
 // Serves the latest APK directly from Render Singapore RAM cache (/api/download-apk) so China players download without VPN!
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://deltaforce-mp-server.onrender.com';
 const APP_VERSION_FALLBACK = {
-  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '94', 10),
-  versionName: process.env.LATEST_VERSION_NAME || '84.0.0',
+  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '95', 10),
+  versionName: process.env.LATEST_VERSION_NAME || '85.0.0',
   downloadUrl: `${PUBLIC_BASE_URL}/api/download-apk`,
   githubApkUrl: process.env.LATEST_APK_URL || 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest/download/DeltaForce-ZeroDam-latest.apk',
   releasePageUrl: 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest',
-  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v84.0 拟真手持弹匣换弹与仓库长按拖动修复：第一人称换弹重构为5段真实持匣流程（左手抓握弹匣→拔出旧匣→手持新弹匣对准插入弹匣井→掌拍到位→拉枪机归位），同时修复仓库变卖物长按误弹上架交易行问题，长按变卖物现已100%流畅拖动摆放（点开详情可上架交易行）！',
+  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v85.0 全枪械精准持匣换弹、联机丝滑同步与第三人称特殊检视同步：自动计算全部20把枪械（含AKM弯弹匣等）真实3D弹匣中心使左手100%贴合弹匣拔插；升级联机人物速度/朝向/换弹平滑插值消除一卡一卡现象；第三人称队友与对手视角现可完整观赏全部至臻/粉皮枪械的专属3D特效特殊检视（飞龙/樱花蝶/冰晶/黑洞/雷笼等）！',
   autoPopupInstaller: true
 };
 const GM_ADMIN_KEY = String(process.env.GM_ADMIN_KEY || 'DELTA666').trim();
