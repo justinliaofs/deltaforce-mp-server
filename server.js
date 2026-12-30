@@ -22,12 +22,12 @@ const SOCIAL_DB_PATH = path.join(DATA_DIR, 'social_db.json');
 // Serves the latest APK directly from Render Singapore RAM cache (/api/download-apk) so China players download without VPN!
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://deltaforce-mp-server.onrender.com';
 const APP_VERSION_FALLBACK = {
-  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '92', 10),
-  versionName: process.env.LATEST_VERSION_NAME || '82.0.0',
+  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '93', 10),
+  versionName: process.env.LATEST_VERSION_NAME || '83.0.0',
   downloadUrl: `${PUBLIC_BASE_URL}/api/download-apk`,
   githubApkUrl: process.env.LATEST_APK_URL || 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest/download/DeltaForce-ZeroDam-latest.apk',
   releasePageUrl: 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest',
-  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v82.0 全面写实与打击手感重塑：第一人称枪械升级二阶阻尼弹簧物理（转向惯性/后坐力回弹/落地缓震/开镜贴腮倾角/动态枪口火光），第三人称人物新增启停惯性前倾与头部水平稳定，全局ACES电影级三点光照与全枪械CNC金属/磨砂聚合物/实木PBR材质全面升级！',
+  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v83.0 动作连贯性与全建模精雕大更新：全动作统一丝滑衔接过渡（腰射/开镜/换弹/检视/冲刺/切枪零顿挫），全部枪械新增10槽皮卡汀尼导轨/快慢机/空仓挂机/抛壳挡板/助推器/M-LOK散热孔/精密扳机，全部66款枪皮新增侧轨专属金属雕饰与发光灯条，全7款刀皮升级拉丝钢纹/Torx钛合金轴钉/刀背防滑齿，全部人物新增3D胸挂弹匣袋/肩部PTT/大腿枪套/战术护膝！',
   autoPopupInstaller: true
 };
 const GM_ADMIN_KEY = String(process.env.GM_ADMIN_KEY || 'DELTA666').trim();
