@@ -22,12 +22,12 @@ const SOCIAL_DB_PATH = path.join(DATA_DIR, 'social_db.json');
 // Serves the latest APK directly from Render Singapore RAM cache (/api/download-apk) so China players download without VPN!
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://deltaforce-mp-server.onrender.com';
 const APP_VERSION_FALLBACK = {
-  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '119', 10),
-  versionName: process.env.LATEST_VERSION_NAME || '109.0.0',
+  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '120', 10),
+  versionName: process.env.LATEST_VERSION_NAME || '110.0.0',
   downloadUrl: `${PUBLIC_BASE_URL}/api/download-apk`,
   githubApkUrl: process.env.LATEST_APK_URL || 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest/download/DeltaForce-ZeroDam-latest.apk',
   releasePageUrl: 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest',
-  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v109.0 全面3D建模与PBR材质升级：1) 重制1~6级头盔与防弹衣PBR表面纹理（考杜拉织物法线、碳纤维钛合金拉丝、IR频闪灯、MOLLE织带、肩部PTT电台与天线、重甲侧翼护板）；2) 升级全枪械合并网格CNC金属拉丝与环境高光反射；3) 优化全场景载具、战利品箱与掉落物PBR金属度校准，彻底消除手机端GPU反黑并显著提升立体质感！',
+  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v110.0 开枪零卡顿深度优化：1) 弹道曳光、命中火花/尘烟与墙面弹孔全面升级零分配共享几何体与材质对象池，彻底消除全自动连射GC与GPU缓存上传掉帧；2) 开火热路径改用极速单节点弹药刷新（跳过35+项全量HUD重绘）并限流震动IPC；3) 新增WebAudio枪声复音限流，多个人机同时扫射依然丝滑满帧！',
   autoPopupInstaller: true
 };
 const GM_ADMIN_KEY = String(process.env.GM_ADMIN_KEY || 'DELTA666').trim();
