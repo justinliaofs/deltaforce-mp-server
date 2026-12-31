@@ -22,12 +22,12 @@ const SOCIAL_DB_PATH = path.join(DATA_DIR, 'social_db.json');
 // Serves the latest APK directly from Render Singapore RAM cache (/api/download-apk) so China players download without VPN!
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://deltaforce-mp-server.onrender.com';
 const APP_VERSION_FALLBACK = {
-  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '103', 10),
-  versionName: process.env.LATEST_VERSION_NAME || '93.0.0',
+  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '104', 10),
+  versionName: process.env.LATEST_VERSION_NAME || '94.0.0',
   downloadUrl: `${PUBLIC_BASE_URL}/api/download-apk`,
   githubApkUrl: process.env.LATEST_APK_URL || 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest/download/DeltaForce-ZeroDam-latest.apk',
   releasePageUrl: 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest',
-  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v93.0 紧急修复点击开始对局时天空穹顶初始化报错导致无法进入战局的致命Bug，现已恢复所有地图正常秒进对局！',
+  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v94.0 全地图面积翻倍扩展至460m×460m（+106%可探索空间），外环新增6大战术据点（雷达哨所/停机坪/高速检查站/临湖货运场/狙击碉堡/中继站），升级电影级双层3D丁达尔光束+独立流动体积云天空，并修复云层带动太阳旋转与南部地形塌陷Bug！',
   autoPopupInstaller: true
 };
 const GM_ADMIN_KEY = String(process.env.GM_ADMIN_KEY || 'DELTA666').trim();
