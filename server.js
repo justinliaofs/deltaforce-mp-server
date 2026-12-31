@@ -22,12 +22,12 @@ const SOCIAL_DB_PATH = path.join(DATA_DIR, 'social_db.json');
 // Serves the latest APK directly from Render Singapore RAM cache (/api/download-apk) so China players download without VPN!
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://deltaforce-mp-server.onrender.com';
 const APP_VERSION_FALLBACK = {
-  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '112', 10),
-  versionName: process.env.LATEST_VERSION_NAME || '102.0.0',
+  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '113', 10),
+  versionName: process.env.LATEST_VERSION_NAME || '103.0.0',
   downloadUrl: `${PUBLIC_BASE_URL}/api/download-apk`,
   githubApkUrl: process.env.LATEST_APK_URL || 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest/download/DeltaForce-ZeroDam-latest.apk',
   releasePageUrl: 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest',
-  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v102.0 紧急修复与1:1联机同步升级：①彻底修复退出个人主页后大厅黑屏/隐藏3D干员的Bug；②重构Lv.1~6贴身防弹衣与护肩比例，彻底消除护甲与枪械模型穿模冲突；③升级1:1联机视角同步（实时同步全部改枪配件、真实3D穿戴头甲、高精度上下俯仰/左右探头与开镜姿态）！',
+  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v103.0 紧急修复换弹配件分离Bug：将扩容弹匣、大弹鼓、穿甲双鼓与快拔拉环直接绑定至弹匣骨骼节点，换弹与检视时配件随弹匣100%同步拔插，不再浮空分离！',
   autoPopupInstaller: true
 };
 const GM_ADMIN_KEY = String(process.env.GM_ADMIN_KEY || 'DELTA666').trim();
