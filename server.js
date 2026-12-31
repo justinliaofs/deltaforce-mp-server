@@ -22,12 +22,12 @@ const SOCIAL_DB_PATH = path.join(DATA_DIR, 'social_db.json');
 // Serves the latest APK directly from Render Singapore RAM cache (/api/download-apk) so China players download without VPN!
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://deltaforce-mp-server.onrender.com';
 const APP_VERSION_FALLBACK = {
-  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '121', 10),
-  versionName: process.env.LATEST_VERSION_NAME || '111.0.0',
+  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '122', 10),
+  versionName: process.env.LATEST_VERSION_NAME || '112.0.0',
   downloadUrl: `${PUBLIC_BASE_URL}/api/download-apk`,
   githubApkUrl: process.env.LATEST_APK_URL || 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest/download/DeltaForce-ZeroDam-latest.apk',
   releasePageUrl: 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest',
-  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v111.0 消耗品系统与3D人物模型全面升级：1) 消耗品新增真实多次使用耐久（止血带2次/手术包3次/止痛药3次/E3医疗箱4次/修头修甲包3~4次），用完自动消耗；2) 新增智能创伤一键推荐打药、打药慢走与开枪秒打断，仓库【补满药品】升级为全套医疗+修头修甲包；3) 升级3D干员战服织物凹凸、护甲碳纤金属高光与战术呼吸面罩质感！',
+  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v112.0 聊天头像与一键邀请组队：1) 世界/小队/私聊与局内聊天全面同步显示干员自定义与默认头像；2) 点击聊天中任意玩家头像即可弹出【是否邀请组队】确认框，点击【⚔ 邀请组队】一键发出组队邀请，轻松拉人进队！',
   autoPopupInstaller: true
 };
 const GM_ADMIN_KEY = String(process.env.GM_ADMIN_KEY || 'DELTA666').trim();
@@ -1357,7 +1357,11 @@ function handleMessage(client, rawText) {
 
   // ===== 1.5 GLOBAL WORLD CHAT & FRIEND PRIVATE CHAT (OUT-OF-RAID LOBBY CHAT) =====
   if (msg.type === 'get_world_chat') {
-    sendJson(client, { type: 'world_chat_history', messages: worldChatHistory.slice(-40) });
+    const enriched = worldChatHistory.slice(-40).map(m => {
+      const u = m && m.uid ? usersByUid.get(m.uid) : null;
+      return Object.assign({}, m, { avatar: (u && u.avatar) || m.avatar || 'preset:falcon' });
+    });
+    sendJson(client, { type: 'world_chat_history', messages: enriched });
     return;
   }
 
@@ -1376,6 +1380,7 @@ function handleMessage(client, rawText) {
       id: client.id,
       uid: client.uid || '',
       name: rec ? rec.name : (client.name || '特战干员'),
+      avatar: (rec && rec.avatar) || client.avatar || 'preset:falcon',
       operatorId: rec ? rec.operatorId : (client.operatorId || 'dwolf'),
       level: rec ? rec.level : 1,
       text,
@@ -1393,10 +1398,14 @@ function handleMessage(client, rawText) {
     const targetUid = String(msg.targetUid || '').trim();
     if (!targetUid) return;
     const key = getPrivateChatKey(client.uid, targetUid);
+    const enriched = (privateChats.get(key) || []).slice(-40).map(m => {
+      const u = m && m.fromUid ? usersByUid.get(m.fromUid) : null;
+      return Object.assign({}, m, { fromAvatar: (u && u.avatar) || m.fromAvatar || 'preset:falcon' });
+    });
     sendJson(client, {
       type: 'private_chat_history',
       targetUid,
-      messages: (privateChats.get(key) || []).slice(-40)
+      messages: enriched
     });
     return;
   }
@@ -1419,6 +1428,7 @@ function handleMessage(client, rawText) {
       type: 'private_chat',
       fromUid: selfRec.uid,
       fromName: selfRec.name,
+      fromAvatar: selfRec.avatar || client.avatar || 'preset:falcon',
       toUid: targetRec.uid,
       toName: targetRec.name,
       operatorId: selfRec.operatorId || 'dwolf',
@@ -1624,6 +1634,7 @@ function handleMessage(client, rawText) {
       type: 'team_invite',
       fromUid: self.uid,
       fromName: self.name,
+      fromAvatar: self.avatar || 'preset:falcon',
       operatorId: self.operatorId,
       roomCode: room.code,
       mapId: room.mapId,
@@ -1634,7 +1645,7 @@ function handleMessage(client, rawText) {
       type: 'friend_action_result',
       ok: true,
       roomCode: room.code,
-      msg: `⚔ 已向好友【${targetRec.name}】发出组队邀请（房间号 ${room.code}）！`
+      msg: `⚔ 已向【${targetRec.name}】发出组队邀请（房间号 ${room.code}）！`
     });
     return;
   }
@@ -1837,22 +1848,26 @@ function handleMessage(client, rawText) {
   } else if (msg.type === 'room_chat') {
     const text = sanitizeName(msg.text || '').slice(0, 100);
     if (!text) return;
+    const rec = client.uid ? usersByUid.get(client.uid) : null;
     broadcastRoom(room, {
       type: 'room_chat',
       id: client.id,
       uid: client.uid || '',
       name: client.name,
+      avatar: (rec && rec.avatar) || client.avatar || 'preset:falcon',
       text,
       ts: Date.now()
     });
   } else if (msg.type === 'raid_chat') {
     const text = sanitizeName(msg.text || '').slice(0, 100);
     if (!text) return;
+    const rec = client.uid ? usersByUid.get(client.uid) : null;
     broadcastRoom(room, {
       type: 'raid_chat',
       id: client.id,
       uid: client.uid || '',
       name: client.name,
+      avatar: (rec && rec.avatar) || client.avatar || 'preset:falcon',
       scope: msg.scope === 'all' ? 'all' : 'team',
       teamId: typeof msg.teamId === 'number' ? msg.teamId : 1,
       text,
