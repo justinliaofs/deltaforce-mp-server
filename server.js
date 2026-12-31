@@ -22,12 +22,12 @@ const SOCIAL_DB_PATH = path.join(DATA_DIR, 'social_db.json');
 // Serves the latest APK directly from Render Singapore RAM cache (/api/download-apk) so China players download without VPN!
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://deltaforce-mp-server.onrender.com';
 const APP_VERSION_FALLBACK = {
-  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '118', 10),
-  versionName: process.env.LATEST_VERSION_NAME || '108.0.0',
+  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '119', 10),
+  versionName: process.env.LATEST_VERSION_NAME || '109.0.0',
   downloadUrl: `${PUBLIC_BASE_URL}/api/download-apk`,
   githubApkUrl: process.env.LATEST_APK_URL || 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest/download/DeltaForce-ZeroDam-latest.apk',
   releasePageUrl: 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest',
-  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v108.0 独立修头包与修甲包系统：1) 新增【精密修头包(紫)】、【高级修头箱(金)】专修头盔耐久，【精密修甲包(紫)】、【高级修甲箱(金)】专修防弹衣耐久，绝不混修也不加生命值；2) 配备专属SVG图标、3D地面掉落模型、交易行补给采购与局内左下角独立修头/修甲快捷切换！',
+  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v109.0 全面3D建模与PBR材质升级：1) 重制1~6级头盔与防弹衣PBR表面纹理（考杜拉织物法线、碳纤维钛合金拉丝、IR频闪灯、MOLLE织带、肩部PTT电台与天线、重甲侧翼护板）；2) 升级全枪械合并网格CNC金属拉丝与环境高光反射；3) 优化全场景载具、战利品箱与掉落物PBR金属度校准，彻底消除手机端GPU反黑并显著提升立体质感！',
   autoPopupInstaller: true
 };
 const GM_ADMIN_KEY = String(process.env.GM_ADMIN_KEY || 'DELTA666').trim();
