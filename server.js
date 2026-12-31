@@ -22,12 +22,12 @@ const SOCIAL_DB_PATH = path.join(DATA_DIR, 'social_db.json');
 // Serves the latest APK directly from Render Singapore RAM cache (/api/download-apk) so China players download without VPN!
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://deltaforce-mp-server.onrender.com';
 const APP_VERSION_FALLBACK = {
-  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '116', 10),
-  versionName: process.env.LATEST_VERSION_NAME || '106.0.0',
+  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '117', 10),
+  versionName: process.env.LATEST_VERSION_NAME || '107.0.0',
   downloadUrl: `${PUBLIC_BASE_URL}/api/download-apk`,
   githubApkUrl: process.env.LATEST_APK_URL || 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest/download/DeltaForce-ZeroDam-latest.apk',
   releasePageUrl: 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest',
-  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v106.0 真实手脚断裂与战地创伤系统：1) 新增手臂断裂(开镜抖动/后坐力增大/换弹变慢)、腿部断裂(移速大降/高处坠落断腿)与持续流血状态；2) 1:1还原医疗分工：CAT止血带专治流血、战地手术包治愈手脚断裂、瓶装止痛药开启45秒镇痛无视断手断腿惩罚、修甲包仅修头甲耐久；3) 新增局内可点击创伤状态栏与流血红边脉冲提示！',
+  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v107.0 人机全自动扫射与弹匣换弹升级：1) 全面升级巡逻兵/特战人机/首领/AI队友火力逻辑，持有全自动步枪/冲锋枪/机枪时按真实射速一梭子一梭子连续扫射（8~30发连发弹道与掩体火光），不再一枪一枪慢点；2) 打空弹匣后触发真实2秒换弹空窗，平衡单发命中率确保激烈交火感与公平反击机会！',
   autoPopupInstaller: true
 };
 const GM_ADMIN_KEY = String(process.env.GM_ADMIN_KEY || 'DELTA666').trim();
