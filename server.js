@@ -22,12 +22,12 @@ const SOCIAL_DB_PATH = path.join(DATA_DIR, 'social_db.json');
 // Serves the latest APK directly from Render Singapore RAM cache (/api/download-apk) so China players download without VPN!
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://deltaforce-mp-server.onrender.com';
 const APP_VERSION_FALLBACK = {
-  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '105', 10),
-  versionName: process.env.LATEST_VERSION_NAME || '95.0.0',
+  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '106', 10),
+  versionName: process.env.LATEST_VERSION_NAME || '96.0.0',
   downloadUrl: `${PUBLIC_BASE_URL}/api/download-apk`,
   githubApkUrl: process.env.LATEST_APK_URL || 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest/download/DeltaForce-ZeroDam-latest.apk',
   releasePageUrl: 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest',
-  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v95.0 全面重置1:1战术改枪台：全屏3D实景枪械工作台 + 9大悬浮槽位节点（枪口/枪管/瞄镜/激光/护木/前握把/弹匣/后握把/枪托）+ 6维红绿增减属性条 + 4轴精校调教滑块 + 一键满改/战术方案与可分享改枪码！',
+  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v96.0 全面去AI味匠心美术打磨：改枪台实装全9槽位真实3D武器挂件建模（枪管/战术激光/后握把/护木导轨全可见）+ SVG精准引线锚点 + 军工磨砂直角UI（去除廉价Emoji）+ 电影级光学镜头暗角质感！',
   autoPopupInstaller: true
 };
 const GM_ADMIN_KEY = String(process.env.GM_ADMIN_KEY || 'DELTA666').trim();
