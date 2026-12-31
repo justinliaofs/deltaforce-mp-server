@@ -22,12 +22,12 @@ const SOCIAL_DB_PATH = path.join(DATA_DIR, 'social_db.json');
 // Serves the latest APK directly from Render Singapore RAM cache (/api/download-apk) so China players download without VPN!
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://deltaforce-mp-server.onrender.com';
 const APP_VERSION_FALLBACK = {
-  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '120', 10),
-  versionName: process.env.LATEST_VERSION_NAME || '110.0.0',
+  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '121', 10),
+  versionName: process.env.LATEST_VERSION_NAME || '111.0.0',
   downloadUrl: `${PUBLIC_BASE_URL}/api/download-apk`,
   githubApkUrl: process.env.LATEST_APK_URL || 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest/download/DeltaForce-ZeroDam-latest.apk',
   releasePageUrl: 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest',
-  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v110.0 开枪零卡顿深度优化：1) 弹道曳光、命中火花/尘烟与墙面弹孔全面升级零分配共享几何体与材质对象池，彻底消除全自动连射GC与GPU缓存上传掉帧；2) 开火热路径改用极速单节点弹药刷新（跳过35+项全量HUD重绘）并限流震动IPC；3) 新增WebAudio枪声复音限流，多个人机同时扫射依然丝滑满帧！',
+  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v111.0 消耗品系统与3D人物模型全面升级：1) 消耗品新增真实多次使用耐久（止血带2次/手术包3次/止痛药3次/E3医疗箱4次/修头修甲包3~4次），用完自动消耗；2) 新增智能创伤一键推荐打药、打药慢走与开枪秒打断，仓库【补满药品】升级为全套医疗+修头修甲包；3) 升级3D干员战服织物凹凸、护甲碳纤金属高光与战术呼吸面罩质感！',
   autoPopupInstaller: true
 };
 const GM_ADMIN_KEY = String(process.env.GM_ADMIN_KEY || 'DELTA666').trim();
