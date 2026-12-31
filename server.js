@@ -22,12 +22,12 @@ const SOCIAL_DB_PATH = path.join(DATA_DIR, 'social_db.json');
 // Serves the latest APK directly from Render Singapore RAM cache (/api/download-apk) so China players download without VPN!
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://deltaforce-mp-server.onrender.com';
 const APP_VERSION_FALLBACK = {
-  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '111', 10),
-  versionName: process.env.LATEST_VERSION_NAME || '101.0.0',
+  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '112', 10),
+  versionName: process.env.LATEST_VERSION_NAME || '102.0.0',
   downloadUrl: `${PUBLIC_BASE_URL}/api/download-apk`,
   githubApkUrl: process.env.LATEST_APK_URL || 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest/download/DeltaForce-ZeroDam-latest.apk',
   releasePageUrl: 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest',
-  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v101.0 1:1 个人主页重做：①删除旧版顶部名字输入框，不再误跳好友；②最左上角改为紧凑「头像+名字」入口，点击进入完整1:1个人主页；③仅在个人主页内支持更换/上传自定义头像，完整展示三模式独立KD战绩、总资产、大红藏品陈列柜与近期行动履历！',
+  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v102.0 紧急修复与1:1联机同步升级：①彻底修复退出个人主页后大厅黑屏/隐藏3D干员的Bug；②重构Lv.1~6贴身防弹衣与护肩比例，彻底消除护甲与枪械模型穿模冲突；③升级1:1联机视角同步（实时同步全部改枪配件、真实3D穿戴头甲、高精度上下俯仰/左右探头与开镜姿态）！',
   autoPopupInstaller: true
 };
 const GM_ADMIN_KEY = String(process.env.GM_ADMIN_KEY || 'DELTA666').trim();
