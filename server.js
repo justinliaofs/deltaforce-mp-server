@@ -22,12 +22,12 @@ const SOCIAL_DB_PATH = path.join(DATA_DIR, 'social_db.json');
 // Serves the latest APK directly from Render Singapore RAM cache (/api/download-apk) so China players download without VPN!
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://deltaforce-mp-server.onrender.com';
 const APP_VERSION_FALLBACK = {
-  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '109', 10),
-  versionName: process.env.LATEST_VERSION_NAME || '99.0.0',
+  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '110', 10),
+  versionName: process.env.LATEST_VERSION_NAME || '100.0.0',
   downloadUrl: `${PUBLIC_BASE_URL}/api/download-apk`,
   githubApkUrl: process.env.LATEST_APK_URL || 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest/download/DeltaForce-ZeroDam-latest.apk',
   releasePageUrl: 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest',
-  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v99.0 重磅细节升级：①Lv.1~6全部头盔与防弹衣专属3D穿戴建模+交易行/仓库1:1 3D实拍专属图片；②全部地面掉落物专属3D建模；③真实护甲耐久与穿甲机制（低穿打高甲须碎甲才伤本体、高穿打低甲直穿本体、四肢固定伤害免疫护甲减伤）；④新增自定义上传/12款默认头像+主页换头像+主页三模式独立KD战绩+好友同步显示头像！',
+  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v100.0 旗舰里程碑版本：①新增全套弹道命中反馈（防弹蓝盾/碎甲橙爆/击穿绿标/四肢金标/爆头猩红）；②新增局内双耐久头甲状态与战地护甲维修包（修甲/修头）；③新增CQB动态枪口火光点光源照亮室内墙壁与烟尘，枪战质感全面媲美端游大作！',
   autoPopupInstaller: true
 };
 const GM_ADMIN_KEY = String(process.env.GM_ADMIN_KEY || 'DELTA666').trim();
