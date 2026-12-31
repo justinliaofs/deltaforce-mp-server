@@ -22,12 +22,12 @@ const SOCIAL_DB_PATH = path.join(DATA_DIR, 'social_db.json');
 // Serves the latest APK directly from Render Singapore RAM cache (/api/download-apk) so China players download without VPN!
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://deltaforce-mp-server.onrender.com';
 const APP_VERSION_FALLBACK = {
-  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '117', 10),
-  versionName: process.env.LATEST_VERSION_NAME || '107.0.0',
+  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '118', 10),
+  versionName: process.env.LATEST_VERSION_NAME || '108.0.0',
   downloadUrl: `${PUBLIC_BASE_URL}/api/download-apk`,
   githubApkUrl: process.env.LATEST_APK_URL || 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest/download/DeltaForce-ZeroDam-latest.apk',
   releasePageUrl: 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest',
-  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v107.0 人机全自动扫射与弹匣换弹升级：1) 全面升级巡逻兵/特战人机/首领/AI队友火力逻辑，持有全自动步枪/冲锋枪/机枪时按真实射速一梭子一梭子连续扫射（8~30发连发弹道与掩体火光），不再一枪一枪慢点；2) 打空弹匣后触发真实2秒换弹空窗，平衡单发命中率确保激烈交火感与公平反击机会！',
+  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v108.0 独立修头包与修甲包系统：1) 新增【精密修头包(紫)】、【高级修头箱(金)】专修头盔耐久，【精密修甲包(紫)】、【高级修甲箱(金)】专修防弹衣耐久，绝不混修也不加生命值；2) 配备专属SVG图标、3D地面掉落模型、交易行补给采购与局内左下角独立修头/修甲快捷切换！',
   autoPopupInstaller: true
 };
 const GM_ADMIN_KEY = String(process.env.GM_ADMIN_KEY || 'DELTA666').trim();
