@@ -22,12 +22,12 @@ const SOCIAL_DB_PATH = path.join(DATA_DIR, 'social_db.json');
 // Serves the latest APK directly from Render Singapore RAM cache (/api/download-apk) so China players download without VPN!
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://deltaforce-mp-server.onrender.com';
 const APP_VERSION_FALLBACK = {
-  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '122', 10),
-  versionName: process.env.LATEST_VERSION_NAME || '112.0.0',
+  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '123', 10),
+  versionName: process.env.LATEST_VERSION_NAME || '113.0.0',
   downloadUrl: `${PUBLIC_BASE_URL}/api/download-apk`,
   githubApkUrl: process.env.LATEST_APK_URL || 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest/download/DeltaForce-ZeroDam-latest.apk',
   releasePageUrl: 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest',
-  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v112.0 聊天头像与一键邀请组队：1) 世界/小队/私聊与局内聊天全面同步显示干员自定义与默认头像；2) 点击聊天中任意玩家头像即可弹出【是否邀请组队】确认框，点击【⚔ 邀请组队】一键发出组队邀请，轻松拉人进队！',
+  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v113.0 真实战术移动速度调优：1) 将干员常规奔跑/静步蹲行/开镜/匍匐与切刀加速回调至贴合真实战术射击手感（奔跑 5.8m/s、蹲行 3.2m/s、开镜 2.9m/s），消除滑步过快与对枪拉扯感；2) 同步匹配脚步声节奏与人机/队友战术移速！',
   autoPopupInstaller: true
 };
 const GM_ADMIN_KEY = String(process.env.GM_ADMIN_KEY || 'DELTA666').trim();
