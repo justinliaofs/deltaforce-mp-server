@@ -22,12 +22,12 @@ const SOCIAL_DB_PATH = path.join(DATA_DIR, 'social_db.json');
 // Serves the latest APK directly from Render Singapore RAM cache (/api/download-apk) so China players download without VPN!
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://deltaforce-mp-server.onrender.com';
 const APP_VERSION_FALLBACK = {
-  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '106', 10),
-  versionName: process.env.LATEST_VERSION_NAME || '96.0.0',
+  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '107', 10),
+  versionName: process.env.LATEST_VERSION_NAME || '97.0.0',
   downloadUrl: `${PUBLIC_BASE_URL}/api/download-apk`,
   githubApkUrl: process.env.LATEST_APK_URL || 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest/download/DeltaForce-ZeroDam-latest.apk',
   releasePageUrl: 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest',
-  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v96.0 全面去AI味匠心美术打磨：改枪台实装全9槽位真实3D武器挂件建模（枪管/战术激光/后握把/护木导轨全可见）+ SVG精准引线锚点 + 军工磨砂直角UI（去除廉价Emoji）+ 电影级光学镜头暗角质感！',
+  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v97.0 紧急修复改枪台UI严重重叠Bug：隐藏旧版左侧占位层，全面释放全屏三栏响应式布局（左属性栏 + 中央全屏3D枪械与9大SVG悬浮引线节点 + 右侧配件面板），彻底零重叠！',
   autoPopupInstaller: true
 };
 const GM_ADMIN_KEY = String(process.env.GM_ADMIN_KEY || 'DELTA666').trim();
