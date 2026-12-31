@@ -14,7 +14,7 @@ const path = require('path');
 const PORT = parseInt(process.argv[2] || process.env.PORT || '8765', 10);
 const LAN_PORT = 8766;
 const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
-const MAX_ROOM_PLAYERS = 6;
+const MAX_ROOM_PLAYERS = 9;
 const DATA_DIR = path.join(__dirname, 'data');
 const SOCIAL_DB_PATH = path.join(DATA_DIR, 'social_db.json');
 
@@ -22,12 +22,12 @@ const SOCIAL_DB_PATH = path.join(DATA_DIR, 'social_db.json');
 // Serves the latest APK directly from Render Singapore RAM cache (/api/download-apk) so China players download without VPN!
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://deltaforce-mp-server.onrender.com';
 const APP_VERSION_FALLBACK = {
-  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '107', 10),
-  versionName: process.env.LATEST_VERSION_NAME || '97.0.0',
+  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '108', 10),
+  versionName: process.env.LATEST_VERSION_NAME || '98.0.0',
   downloadUrl: `${PUBLIC_BASE_URL}/api/download-apk`,
   githubApkUrl: process.env.LATEST_APK_URL || 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest/download/DeltaForce-ZeroDam-latest.apk',
   releasePageUrl: 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest',
-  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v97.0 紧急修复改枪台UI严重重叠Bug：隐藏旧版左侧占位层，全面释放全屏三栏响应式布局（左属性栏 + 中央全屏3D枪械与9大SVG悬浮引线节点 + 右侧配件面板），彻底零重叠！',
+  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v98.0 改枪台终极完善：①彻底修复UI重叠与点配件误触全屏3D检视；②靶场移至改枪台左下角；③新增预改装预览+右下角一键购买装配；④实体1对1配件库存（可存仓库/单枪独占/阵亡掉落）；⑤全部132件变卖物彻底去黑边透明化；⑥单局最高支持9名真人同局匹配！',
   autoPopupInstaller: true
 };
 const GM_ADMIN_KEY = String(process.env.GM_ADMIN_KEY || 'DELTA666').trim();
@@ -782,7 +782,7 @@ function buildPublicRoomsList() {
 }
 
 function getRandomizedSpawnOrder(count) {
-  const pool = [0, 1, 2, 3, 4, 5, 6, 7];
+  const pool = [0, 1, 2, 3, 4, 5, 6, 7, 8];
   for (let i = pool.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     const tmp = pool[i]; pool[i] = pool[j]; pool[j] = tmp;
@@ -812,13 +812,13 @@ function removeClientFromMatchmaking(client, notifyOthers) {
 function getOrCreateMmQueue(mapId, mapTheme, mode, targetCount) {
   const isSolo = (mode === 'solo');
   const cleanTarget = isSolo
-    ? Math.max(2, Math.min(6, Number(targetCount) || 2))
-    : Math.max(2, Math.min(6, Number(targetCount) || 6));
+    ? Math.max(2, Math.min(9, Number(targetCount) || 9))
+    : Math.max(2, Math.min(9, Number(targetCount) || 9));
   const key = `${mapId}|${mapTheme}|${isSolo ? 'solo' : 'squad'}|${cleanTarget}`;
   let q = mmQueues.get(key);
   if (!q) {
     const squadCap = isSolo ? 1 : 3;
-    const numSquads = isSolo ? Math.max(2, cleanTarget) : 2;
+    const numSquads = isSolo ? Math.max(2, cleanTarget) : 3;
     const squads = [];
     for (let s = 1; s <= numSquads; s++) squads.push({ teamId: s, cap: squadCap, members: [] });
     q = {
