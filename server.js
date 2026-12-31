@@ -22,12 +22,12 @@ const SOCIAL_DB_PATH = path.join(DATA_DIR, 'social_db.json');
 // Serves the latest APK directly from Render Singapore RAM cache (/api/download-apk) so China players download without VPN!
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://deltaforce-mp-server.onrender.com';
 const APP_VERSION_FALLBACK = {
-  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '108', 10),
-  versionName: process.env.LATEST_VERSION_NAME || '98.0.0',
+  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '109', 10),
+  versionName: process.env.LATEST_VERSION_NAME || '99.0.0',
   downloadUrl: `${PUBLIC_BASE_URL}/api/download-apk`,
   githubApkUrl: process.env.LATEST_APK_URL || 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest/download/DeltaForce-ZeroDam-latest.apk',
   releasePageUrl: 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest',
-  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v98.0 改枪台终极完善：①彻底修复UI重叠与点配件误触全屏3D检视；②靶场移至改枪台左下角；③新增预改装预览+右下角一键购买装配；④实体1对1配件库存（可存仓库/单枪独占/阵亡掉落）；⑤全部132件变卖物彻底去黑边透明化；⑥单局最高支持9名真人同局匹配！',
+  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v99.0 重磅细节升级：①Lv.1~6全部头盔与防弹衣专属3D穿戴建模+交易行/仓库1:1 3D实拍专属图片；②全部地面掉落物专属3D建模；③真实护甲耐久与穿甲机制（低穿打高甲须碎甲才伤本体、高穿打低甲直穿本体、四肢固定伤害免疫护甲减伤）；④新增自定义上传/12款默认头像+主页换头像+主页三模式独立KD战绩+好友同步显示头像！',
   autoPopupInstaller: true
 };
 const GM_ADMIN_KEY = String(process.env.GM_ADMIN_KEY || 'DELTA666').trim();
@@ -189,6 +189,14 @@ function sanitizeName(raw) {
   return String(raw || '').replace(/[\r\n\t\u0000-\u001f]/g, '').trim();
 }
 
+function sanitizeAvatar(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return 'preset:falcon';
+  if (/^preset:[a-z0-9_-]{1,24}$/i.test(s)) return s;
+  if (s.startsWith('data:image/') && s.length <= 36000) return s;
+  return 'preset:falcon';
+}
+
 function validateCallsign(name) {
   const clean = sanitizeName(name);
   if (clean.length < 2 || clean.length > 12) {
@@ -218,6 +226,7 @@ function loadSocialDb() {
         uid: String(u.uid),
         name: clean,
         nameLower: clean.toLowerCase(),
+        avatar: sanitizeAvatar(u.avatar),
         operatorId: String(u.operatorId || 'dwolf'),
         level: Number(u.level) || 1,
         extracts: Number(u.extracts) || 0,
@@ -301,6 +310,7 @@ function scheduleSaveDb() {
         users.push({
           uid: u.uid,
           name: u.name,
+          avatar: u.avatar || 'preset:falcon',
           deviceId: u.deviceId || '',
           operatorId: u.operatorId,
           level: u.level,
@@ -554,6 +564,7 @@ function buildPublicUserInfo(rec, viewerUid) {
   return {
     uid: rec.uid,
     name: rec.name,
+    avatar: rec.avatar || 'preset:falcon',
     operatorId: rec.operatorId || 'dwolf',
     level: rec.level || 1,
     extracts: rec.extracts || 0,
@@ -584,6 +595,7 @@ function buildSocialSnapshot(uid) {
     incoming.push({
       fromUid: req.fromUid,
       fromName: fRec ? fRec.name : req.fromName,
+      avatar: fRec ? (fRec.avatar || 'preset:falcon') : 'preset:falcon',
       operatorId: fRec ? fRec.operatorId : req.operatorId,
       level: fRec ? fRec.level : req.level,
       status: pres.status,
@@ -622,6 +634,7 @@ function notifyFriendsPresence(uid) {
     type: 'friend_presence',
     uid: rec.uid,
     name: rec.name,
+    avatar: rec.avatar || 'preset:falcon',
     operatorId: rec.operatorId,
     level: rec.level,
     extracts: rec.extracts,
@@ -682,6 +695,7 @@ function bindClientAccount(client, uid, cleanName, meta) {
       uid,
       name: cleanName,
       nameLower: lower,
+      avatar: sanitizeAvatar(meta && meta.avatar),
       operatorId: String((meta && meta.operatorId) || 'dwolf'),
       level: Number((meta && meta.level) || 1),
       extracts: Number((meta && meta.extracts) || 0),
@@ -1636,6 +1650,7 @@ function handleMessage(client, rawText) {
     if (client.uid && usersByUid.has(client.uid)) {
       const rec = usersByUid.get(client.uid);
       if (msg.operatorId) rec.operatorId = String(msg.operatorId);
+      if (msg.avatar) { rec.avatar = sanitizeAvatar(msg.avatar); scheduleSaveDb(); }
       if (typeof msg.level === 'number') rec.level = msg.level;
       if (typeof msg.extracts === 'number') rec.extracts = msg.extracts;
       rec.lastSeen = Date.now();
