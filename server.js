@@ -22,12 +22,12 @@ const SOCIAL_DB_PATH = path.join(DATA_DIR, 'social_db.json');
 // Serves the latest APK directly from Render Singapore RAM cache (/api/download-apk) so China players download without VPN!
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://deltaforce-mp-server.onrender.com';
 const APP_VERSION_FALLBACK = {
-  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '115', 10),
-  versionName: process.env.LATEST_VERSION_NAME || '105.0.0',
+  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '116', 10),
+  versionName: process.env.LATEST_VERSION_NAME || '106.0.0',
   downloadUrl: `${PUBLIC_BASE_URL}/api/download-apk`,
   githubApkUrl: process.env.LATEST_APK_URL || 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest/download/DeltaForce-ZeroDam-latest.apk',
   releasePageUrl: 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest',
-  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v105.0 医疗与修甲系统严格独立：1) 所有西药/急救药品均严格单一生效（止血带/车用包/手术包/E3医疗箱仅回复生命值，绝不修甲）；2) 瓶装止痛药与强效注射剂仅增加能量状态，不直接回血也不修甲；3) 精密头甲维修包仅修复头盔与防弹衣耐久，绝不加生命值！',
+  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v106.0 真实手脚断裂与战地创伤系统：1) 新增手臂断裂(开镜抖动/后坐力增大/换弹变慢)、腿部断裂(移速大降/高处坠落断腿)与持续流血状态；2) 1:1还原医疗分工：CAT止血带专治流血、战地手术包治愈手脚断裂、瓶装止痛药开启45秒镇痛无视断手断腿惩罚、修甲包仅修头甲耐久；3) 新增局内可点击创伤状态栏与流血红边脉冲提示！',
   autoPopupInstaller: true
 };
 const GM_ADMIN_KEY = String(process.env.GM_ADMIN_KEY || 'DELTA666').trim();
