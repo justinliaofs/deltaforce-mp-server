@@ -22,12 +22,12 @@ const SOCIAL_DB_PATH = path.join(DATA_DIR, 'social_db.json');
 // Serves the latest APK directly from Render Singapore RAM cache (/api/download-apk) so China players download without VPN!
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://deltaforce-mp-server.onrender.com';
 const APP_VERSION_FALLBACK = {
-  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '113', 10),
-  versionName: process.env.LATEST_VERSION_NAME || '103.0.0',
+  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '114', 10),
+  versionName: process.env.LATEST_VERSION_NAME || '104.0.0',
   downloadUrl: `${PUBLIC_BASE_URL}/api/download-apk`,
   githubApkUrl: process.env.LATEST_APK_URL || 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest/download/DeltaForce-ZeroDam-latest.apk',
   releasePageUrl: 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest',
-  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v103.0 紧急修复换弹配件分离Bug：将扩容弹匣、大弹鼓、穿甲双鼓与快拔拉环直接绑定至弹匣骨骼节点，换弹与检视时配件随弹匣100%同步拔插，不再浮空分离！',
+  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v104.0 医疗/交易行/头像全面升级：1) 1:1新增CAT止血带、瓶装止痛药、车用急救包、强效注射剂、战地手术包、精密头甲维修包与E3野战医疗箱共7款药品及专属图标/3D模型/局内切换；2) 交易行独立单开【🔧 枪械配件】专属分区（不再混在补给药品内），支持实体配件购入仓库；3) 收集品/藏品全页面严格按品质（红→金→紫→蓝→绿）与价值从高到低排序；4) 彻底修复更换头像弹窗不显示与安卓相册上传无响应问题！',
   autoPopupInstaller: true
 };
 const GM_ADMIN_KEY = String(process.env.GM_ADMIN_KEY || 'DELTA666').trim();
