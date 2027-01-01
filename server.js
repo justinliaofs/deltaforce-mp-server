@@ -22,12 +22,12 @@ const SOCIAL_DB_PATH = path.join(DATA_DIR, 'social_db.json');
 // Serves the latest APK directly from Render Singapore RAM cache (/api/download-apk) so China players download without VPN!
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://deltaforce-mp-server.onrender.com';
 const APP_VERSION_FALLBACK = {
-  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '138', 10),
-  versionName: process.env.LATEST_VERSION_NAME || '128.0.0',
+  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '139', 10),
+  versionName: process.env.LATEST_VERSION_NAME || '129.0.0',
   downloadUrl: `${PUBLIC_BASE_URL}/api/download-apk`,
   githubApkUrl: process.env.LATEST_APK_URL || 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest/download/DeltaForce-ZeroDam-latest.apk',
   releasePageUrl: 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest',
-  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v128.0 删除共用子弹并全面启用17种真实口径1~6级弹药(最高级红色六级弹)；修复格子名字重叠；交易行1:1重构为黑市战备商店风格！',
+  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v129.0 全部39款枪械配件与10款胸挂/背包实装Nano Banana专属高清图片与3D建模；移除无对应枪械弹药及多余红点；仓库点击枪械可直观查看全部8槽配件！',
   autoPopupInstaller: true
 };
 const GM_ADMIN_KEY = String(process.env.GM_ADMIN_KEY || 'DELTA666').trim();
