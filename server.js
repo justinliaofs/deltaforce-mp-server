@@ -22,12 +22,12 @@ const SOCIAL_DB_PATH = path.join(DATA_DIR, 'social_db.json');
 // Serves the latest APK directly from Render Singapore RAM cache (/api/download-apk) so China players download without VPN!
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://deltaforce-mp-server.onrender.com';
 const APP_VERSION_FALLBACK = {
-  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '129', 10),
-  versionName: process.env.LATEST_VERSION_NAME || '119.0.0',
+  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '130', 10),
+  versionName: process.env.LATEST_VERSION_NAME || '120.0.0',
   downloadUrl: `${PUBLIC_BASE_URL}/api/download-apk`,
   githubApkUrl: process.env.LATEST_APK_URL || 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest/download/DeltaForce-ZeroDam-latest.apk',
   releasePageUrl: 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest',
-  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v119.0 新增4把高精度3D枪械与4款专属典藏皮肤：1) MP7A2 战术冲锋枪（高射速4.6mm穿甲微冲，自带折叠前握把/伸缩双杆托/消音器）+ 专属典藏皮肤【MP7A2-霓虹赛博·幽光】；2) QBZ-191 战术步枪（模块化M-LOK护木/弧形5.8mm弹匣/可调贴腮托）+ 专属典藏皮肤【QBZ-191-青花玄龙·御瓷】；3) Mk14 EBR 精确射手步枪（镂空铝合金机匣/外露导气管/双杆托/4倍战术瞄镜）+ 专属典藏皮肤【Mk14 EBR-瓦尔基里·烬金】；4) KSG-12 双管战术霰弹枪（无托紧凑机身/双管弹仓/防滑泵动护木/破门枪口）+ 专属典藏皮肤【KSG-12-熔岩重锤·焚炉】；全部新枪均配套1:1实机3D渲染图标与多品质皮肤！',
+  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v120.0 全枪械Nano Banana外观原画与1:1 3D建模全面重构：1) 通过Nano Banana生成全部24把枪械高清正侧外观原画并同步更新仓库/商城高清图标；2) 逐把对照原画1:1升级全部24把枪械3D建模与军工PBR金属/聚合物/木托材质；3) 修复手枪、霰弹枪与无托步枪上的AR异物穿模问题！',
   autoPopupInstaller: true
 };
 const GM_ADMIN_KEY = String(process.env.GM_ADMIN_KEY || 'DELTA666').trim();
