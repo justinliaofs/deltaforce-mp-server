@@ -22,12 +22,12 @@ const SOCIAL_DB_PATH = path.join(DATA_DIR, 'social_db.json');
 // Serves the latest APK directly from Render Singapore RAM cache (/api/download-apk) so China players download without VPN!
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://deltaforce-mp-server.onrender.com';
 const APP_VERSION_FALLBACK = {
-  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '128', 10),
-  versionName: process.env.LATEST_VERSION_NAME || '118.0.0',
+  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '129', 10),
+  versionName: process.env.LATEST_VERSION_NAME || '119.0.0',
   downloadUrl: `${PUBLIC_BASE_URL}/api/download-apk`,
   githubApkUrl: process.env.LATEST_APK_URL || 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest/download/DeltaForce-ZeroDam-latest.apk',
   releasePageUrl: 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest',
-  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v118.0 全员7大干员3D模型彻底重做与实机视觉精修：1) 修复线性色彩空间偏灰发白Bug，全员战服、头盔、护甲与枪械金属颜色回归写实军武深沉质感；2) 彻底重做全部7名干员专属头部与头盔造型（赤霄高切FAST红目镜呼吸器、疾风海蓝防弹面罩、白鸽游骑兵巡逻帽战术护目镜、苍瞳束发单目侦察镜、幽码潜行兜帽紫目镜、震岳沙漠MICH头盔阿拉伯围巾、铁壁重型阿尔金钛合金面罩），辨识度拉满；3) 重塑人体比例、立体环绕防弹衣与贴合腰带，移除粗网格布料与头盔横条纹凹凸，彻底告别积木感！',
+  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v119.0 新增4把高精度3D枪械与4款专属典藏皮肤：1) MP7A2 战术冲锋枪（高射速4.6mm穿甲微冲，自带折叠前握把/伸缩双杆托/消音器）+ 专属典藏皮肤【MP7A2-霓虹赛博·幽光】；2) QBZ-191 战术步枪（模块化M-LOK护木/弧形5.8mm弹匣/可调贴腮托）+ 专属典藏皮肤【QBZ-191-青花玄龙·御瓷】；3) Mk14 EBR 精确射手步枪（镂空铝合金机匣/外露导气管/双杆托/4倍战术瞄镜）+ 专属典藏皮肤【Mk14 EBR-瓦尔基里·烬金】；4) KSG-12 双管战术霰弹枪（无托紧凑机身/双管弹仓/防滑泵动护木/破门枪口）+ 专属典藏皮肤【KSG-12-熔岩重锤·焚炉】；全部新枪均配套1:1实机3D渲染图标与多品质皮肤！',
   autoPopupInstaller: true
 };
 const GM_ADMIN_KEY = String(process.env.GM_ADMIN_KEY || 'DELTA666').trim();
