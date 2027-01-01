@@ -22,12 +22,12 @@ const SOCIAL_DB_PATH = path.join(DATA_DIR, 'social_db.json');
 // Serves the latest APK directly from Render Singapore RAM cache (/api/download-apk) so China players download without VPN!
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://deltaforce-mp-server.onrender.com';
 const APP_VERSION_FALLBACK = {
-  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '132', 10),
-  versionName: process.env.LATEST_VERSION_NAME || '122.0.0',
+  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '133', 10),
+  versionName: process.env.LATEST_VERSION_NAME || '123.0.0',
   downloadUrl: `${PUBLIC_BASE_URL}/api/download-apk`,
   githubApkUrl: process.env.LATEST_APK_URL || 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest/download/DeltaForce-ZeroDam-latest.apk',
   releasePageUrl: 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest',
-  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v122.0 弹药卸弹与真实护甲/头盔耐久上限损耗系统：1) 修复1v1与常规对局进局缺子弹问题，确保出战枪械满弹匣且保底备弹自动装入不丢失；2) 新增仓库与局内背包「卸下弹匣子弹 / 装填弹匣」功能，支持将装备枪或背包枪弹匣内子弹退回仓库/胸挂/背包；3) 新增仓库维修防弹衣与头盔功能，且无论在仓库还是对局内使用修甲/修头包，每次维修都会永久降低最大耐久上限！',
+  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v123.0 全枪械立体3D几何精修与零闪烁深度修复：1) 全面消除机匣/防尘盖/散热孔/抛壳窗及皮肤侧挂件的重叠共面闪烁（Z-fighting）；2) 升级全部24把枪械CNC 45°大倒角、3D人体工学手指凹槽握把、立体加强筋弹匣；3) 新增逐顶点3D体积AO与边缘曲率光影烘焙，让所有枪械呈现真实厚重的3D立体质感！',
   autoPopupInstaller: true
 };
 const GM_ADMIN_KEY = String(process.env.GM_ADMIN_KEY || 'DELTA666').trim();
