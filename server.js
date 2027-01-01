@@ -22,12 +22,12 @@ const SOCIAL_DB_PATH = path.join(DATA_DIR, 'social_db.json');
 // Serves the latest APK directly from Render Singapore RAM cache (/api/download-apk) so China players download without VPN!
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://deltaforce-mp-server.onrender.com';
 const APP_VERSION_FALLBACK = {
-  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '123', 10),
-  versionName: process.env.LATEST_VERSION_NAME || '113.0.0',
+  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '124', 10),
+  versionName: process.env.LATEST_VERSION_NAME || '114.0.0',
   downloadUrl: `${PUBLIC_BASE_URL}/api/download-apk`,
   githubApkUrl: process.env.LATEST_APK_URL || 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest/download/DeltaForce-ZeroDam-latest.apk',
   releasePageUrl: 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest',
-  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v113.0 真实战术移动速度调优：1) 将干员常规奔跑/静步蹲行/开镜/匍匐与切刀加速回调至贴合真实战术射击手感（奔跑 5.8m/s、蹲行 3.2m/s、开镜 2.9m/s），消除滑步过快与对枪拉扯感；2) 同步匹配脚步声节奏与人机/队友战术移速！',
+  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v114.0 全员7大干员3D人物模型彻底重塑：1) 彻底清除方块下巴、平直帽檐、悬浮霓虹圆环与荧光大罐等违和塑料件；2) 全面换装哑光特种战术巴拉克拉法头套、曲面防弹面罩、弧形FAST/Altyn战术头盔与紧贴躯干的写实战术背包；3) 全干员配件统一升级碳纤/CNC枪钢与防撕裂织物PBR凹凸贴图，整体写实军武质感大幅跃升！',
   autoPopupInstaller: true
 };
 const GM_ADMIN_KEY = String(process.env.GM_ADMIN_KEY || 'DELTA666').trim();
