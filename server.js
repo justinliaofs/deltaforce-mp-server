@@ -22,12 +22,12 @@ const SOCIAL_DB_PATH = path.join(DATA_DIR, 'social_db.json');
 // Serves the latest APK directly from Render Singapore RAM cache (/api/download-apk) so China players download without VPN!
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://deltaforce-mp-server.onrender.com';
 const APP_VERSION_FALLBACK = {
-  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '142', 10),
-  versionName: process.env.LATEST_VERSION_NAME || '132.0.0',
+  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '143', 10),
+  versionName: process.env.LATEST_VERSION_NAME || '133.0.0',
   downloadUrl: `${PUBLIC_BASE_URL}/api/download-apk`,
   githubApkUrl: process.env.LATEST_APK_URL || 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest/download/DeltaForce-ZeroDam-latest.apk',
   releasePageUrl: 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest',
-  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v132.0 3A级建模与卡顿深度优化：1) 干员3D建模全面精修（Vibram齿轮战术靴/鞋带金属孔/JPC快拔弹匣绳与PTT线缆/FAST头盔魔术贴与夜视防丢绳/Crye G3防撕裂织物PBR）；2) 全部枪械与倍镜3A级CNC精修（可见不锈钢导气管/内凹抛壳窗枪机/狙击水平仪与凹槽枪管/多镀膜镜片与微调旋钮）；3) 深度消除卡顿（开局预编译着色器/全局材质池化与主角网格合批/零GC开火与百人碰撞优化/视锥骨架动画LOD）！',
+  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v133.0 修复合批后部分彩色装备与角色部件变黑问题：消除二次 sRGB 线性化暗化，并将哑光织物/塑料彩色部件与金属部件独立分桶渲染，完整还原各干员与装备真实色彩！',
   autoPopupInstaller: true
 };
 const GM_ADMIN_KEY = String(process.env.GM_ADMIN_KEY || 'DELTA666').trim();
