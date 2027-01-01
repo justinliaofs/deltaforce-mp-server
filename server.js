@@ -22,12 +22,12 @@ const SOCIAL_DB_PATH = path.join(DATA_DIR, 'social_db.json');
 // Serves the latest APK directly from Render Singapore RAM cache (/api/download-apk) so China players download without VPN!
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://deltaforce-mp-server.onrender.com';
 const APP_VERSION_FALLBACK = {
-  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '125', 10),
-  versionName: process.env.LATEST_VERSION_NAME || '115.0.0',
+  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '126', 10),
+  versionName: process.env.LATEST_VERSION_NAME || '116.0.0',
   downloadUrl: `${PUBLIC_BASE_URL}/api/download-apk`,
   githubApkUrl: process.env.LATEST_APK_URL || 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest/download/DeltaForce-ZeroDam-latest.apk',
   releasePageUrl: 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest',
-  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v115.0 全面体验升级：1) 彻底修复开镜卡顿（移除100vmax全屏阴影与逐帧重复投影矩阵计算、缓存瞄具DOM并延迟测距射线）；2) 绝密行动敌方人机上限最高提升至100人（智能22人同屏活跃池+动态波次增援与远距裁剪，百人激战稳帧流畅）；3) 深度优化背包/胸挂/对局拾取系统（格子直显剩余使用次数如3/3、全10类药品/修头修甲包胸挂快捷直用、搜索加速至260ms、大红/高价金自动入安全箱与零卡顿批量一键拾取）；4) 枪械3D模型CNC精工升级（导轨双斜边铣槽、双层护罩全息/红点、散热环消音器与抗反射镀膜镜片）！',
+  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v116.0 局内画质与贴图全面重制：1) 全部建筑墙面/大坝混凝土/行政楼外立面/屋顶/地板/集装箱/岩石/沥青路面/草地贴图升级为2倍超采样高清(1024px)，并加入无缝平铺分形噪声风化层（斑驳污渍、雨痕、锈迹、掉漆、油渍），彻底告别方块像素颗粒；2) 全新写实木质补给箱（木板纹理、木结、钢角码、钉子、模板喷字）与保险箱贴图；3) 凹凸贴图改为平滑分形法线细节，集装箱波纹凹凸与颜色精确对齐；4) 最高画质开启MSAA抗锯齿、2048高清太阳阴影；5) 重调局内光照对比度（降低平光环境光、增强主光），表面立体感与材质细节更清晰！',
   autoPopupInstaller: true
 };
 const GM_ADMIN_KEY = String(process.env.GM_ADMIN_KEY || 'DELTA666').trim();
