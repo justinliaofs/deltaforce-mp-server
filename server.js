@@ -22,12 +22,12 @@ const SOCIAL_DB_PATH = path.join(DATA_DIR, 'social_db.json');
 // Serves the latest APK directly from Render Singapore RAM cache (/api/download-apk) so China players download without VPN!
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://deltaforce-mp-server.onrender.com';
 const APP_VERSION_FALLBACK = {
-  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '136', 10),
-  versionName: process.env.LATEST_VERSION_NAME || '126.0.0',
+  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '137', 10),
+  versionName: process.env.LATEST_VERSION_NAME || '127.0.0',
   downloadUrl: `${PUBLIC_BASE_URL}/api/download-apk`,
   githubApkUrl: process.env.LATEST_APK_URL || 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest/download/DeltaForce-ZeroDam-latest.apk',
   releasePageUrl: 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest',
-  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v126.0 全面重构大厅仓库与局内战术背包UI：全装备+胸挂+口袋+背包同屏一览，所有枪械卡片与局内HUD实时显示3D枪械皮肤！',
+  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v127.0 全枪械支持单发/多发切换；仓库与局内均支持拖拽子弹直接装弹、60发弹药逐颗拆分与合并；变卖物与消耗品完整显示名称与剩余使用次数！',
   autoPopupInstaller: true
 };
 const GM_ADMIN_KEY = String(process.env.GM_ADMIN_KEY || 'DELTA666').trim();
