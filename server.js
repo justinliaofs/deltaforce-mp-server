@@ -22,12 +22,12 @@ const SOCIAL_DB_PATH = path.join(DATA_DIR, 'social_db.json');
 // Serves the latest APK directly from Render Singapore RAM cache (/api/download-apk) so China players download without VPN!
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://deltaforce-mp-server.onrender.com';
 const APP_VERSION_FALLBACK = {
-  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '126', 10),
-  versionName: process.env.LATEST_VERSION_NAME || '116.0.0',
+  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '127', 10),
+  versionName: process.env.LATEST_VERSION_NAME || '117.0.0',
   downloadUrl: `${PUBLIC_BASE_URL}/api/download-apk`,
   githubApkUrl: process.env.LATEST_APK_URL || 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest/download/DeltaForce-ZeroDam-latest.apk',
   releasePageUrl: 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest',
-  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v116.0 局内画质与贴图全面重制：1) 全部建筑墙面/大坝混凝土/行政楼外立面/屋顶/地板/集装箱/岩石/沥青路面/草地贴图升级为2倍超采样高清(1024px)，并加入无缝平铺分形噪声风化层（斑驳污渍、雨痕、锈迹、掉漆、油渍），彻底告别方块像素颗粒；2) 全新写实木质补给箱（木板纹理、木结、钢角码、钉子、模板喷字）与保险箱贴图；3) 凹凸贴图改为平滑分形法线细节，集装箱波纹凹凸与颜色精确对齐；4) 最高画质开启MSAA抗锯齿、2048高清太阳阴影；5) 重调局内光照对比度（降低平光环境光、增强主光），表面立体感与材质细节更清晰！',
+  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v117.0 人物与枪械模型全面精修：1) 彻底消除枪械、手套、头盔、护甲上的方块像素格（原6px棋盘凹凸贴图替换为512高清拉丝金属/喷砂微凹凸）；2) 作战服与胸挂布料贴图升级为1024高清，改用柔和斜纹尼龙编织+风化褪色污渍，告别摩尔纹与像素网格；3) 护甲/迷彩/木质枪托贴图全部2倍超采样并加入使用磨损；4) 敌人与队友人体模型分段数提升约50%（头部/躯干/四肢更圆润不再有棱角），人物图集升级1024并加入布料凹凸；5) 枪械金属倒角加宽，每条棱边都有清晰高光，机加工质感更真实！',
   autoPopupInstaller: true
 };
 const GM_ADMIN_KEY = String(process.env.GM_ADMIN_KEY || 'DELTA666').trim();
