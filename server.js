@@ -22,12 +22,12 @@ const SOCIAL_DB_PATH = path.join(DATA_DIR, 'social_db.json');
 // Serves the latest APK directly from Render Singapore RAM cache (/api/download-apk) so China players download without VPN!
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://deltaforce-mp-server.onrender.com';
 const APP_VERSION_FALLBACK = {
-  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '127', 10),
-  versionName: process.env.LATEST_VERSION_NAME || '117.0.0',
+  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '128', 10),
+  versionName: process.env.LATEST_VERSION_NAME || '118.0.0',
   downloadUrl: `${PUBLIC_BASE_URL}/api/download-apk`,
   githubApkUrl: process.env.LATEST_APK_URL || 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest/download/DeltaForce-ZeroDam-latest.apk',
   releasePageUrl: 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest',
-  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v117.0 人物与枪械模型全面精修：1) 彻底消除枪械、手套、头盔、护甲上的方块像素格（原6px棋盘凹凸贴图替换为512高清拉丝金属/喷砂微凹凸）；2) 作战服与胸挂布料贴图升级为1024高清，改用柔和斜纹尼龙编织+风化褪色污渍，告别摩尔纹与像素网格；3) 护甲/迷彩/木质枪托贴图全部2倍超采样并加入使用磨损；4) 敌人与队友人体模型分段数提升约50%（头部/躯干/四肢更圆润不再有棱角），人物图集升级1024并加入布料凹凸；5) 枪械金属倒角加宽，每条棱边都有清晰高光，机加工质感更真实！',
+  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v118.0 全员7大干员3D模型彻底重做与实机视觉精修：1) 修复线性色彩空间偏灰发白Bug，全员战服、头盔、护甲与枪械金属颜色回归写实军武深沉质感；2) 彻底重做全部7名干员专属头部与头盔造型（赤霄高切FAST红目镜呼吸器、疾风海蓝防弹面罩、白鸽游骑兵巡逻帽战术护目镜、苍瞳束发单目侦察镜、幽码潜行兜帽紫目镜、震岳沙漠MICH头盔阿拉伯围巾、铁壁重型阿尔金钛合金面罩），辨识度拉满；3) 重塑人体比例、立体环绕防弹衣与贴合腰带，移除粗网格布料与头盔横条纹凹凸，彻底告别积木感！',
   autoPopupInstaller: true
 };
 const GM_ADMIN_KEY = String(process.env.GM_ADMIN_KEY || 'DELTA666').trim();
