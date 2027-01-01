@@ -22,12 +22,12 @@ const SOCIAL_DB_PATH = path.join(DATA_DIR, 'social_db.json');
 // Serves the latest APK directly from Render Singapore RAM cache (/api/download-apk) so China players download without VPN!
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://deltaforce-mp-server.onrender.com';
 const APP_VERSION_FALLBACK = {
-  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '139', 10),
-  versionName: process.env.LATEST_VERSION_NAME || '129.0.0',
+  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '140', 10),
+  versionName: process.env.LATEST_VERSION_NAME || '130.0.0',
   downloadUrl: `${PUBLIC_BASE_URL}/api/download-apk`,
   githubApkUrl: process.env.LATEST_APK_URL || 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest/download/DeltaForce-ZeroDam-latest.apk',
   releasePageUrl: 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest',
-  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v129.0 全部39款枪械配件与10款胸挂/背包实装Nano Banana专属高清图片与3D建模；移除无对应枪械弹药及多余红点；仓库点击枪械可直观查看全部8槽配件！',
+  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v130.0 全面重塑写实特战干员3D人物建模：修正头身肩臂真实人体比例，彻底移除廉价发光护目镜/悬浮金条与穿模外骨骼，优化护甲/胸挂/背包贴合度与哑光军用布料质感！',
   autoPopupInstaller: true
 };
 const GM_ADMIN_KEY = String(process.env.GM_ADMIN_KEY || 'DELTA666').trim();
