@@ -22,12 +22,12 @@ const SOCIAL_DB_PATH = path.join(DATA_DIR, 'social_db.json');
 // Serves the latest APK directly from Render Singapore RAM cache (/api/download-apk) so China players download without VPN!
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://deltaforce-mp-server.onrender.com';
 const APP_VERSION_FALLBACK = {
-  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '144', 10),
-  versionName: process.env.LATEST_VERSION_NAME || '134.0.0',
+  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '145', 10),
+  versionName: process.env.LATEST_VERSION_NAME || '135.0.0',
   downloadUrl: `${PUBLIC_BASE_URL}/api/download-apk`,
   githubApkUrl: process.env.LATEST_APK_URL || 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest/download/DeltaForce-ZeroDam-latest.apk',
   releasePageUrl: 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest',
-  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v134.0 稳定性与串色 Bug 修复：1) 修复上下车与驾驶载具时缺失 HUD 节点导致的空指针报错崩溃；2) 修复多干员同屏时共享高亮/金属材质相互串色问题！',
+  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v135.0 全面清除所有枪械原厂自带配件：移除全部25把枪械默认自带的瞄准镜、消音器、前握把与脚架，未装瞄镜时统一保持纯净原厂机械瞄具，所有瞄具与配件均由改枪台自由装配！',
   autoPopupInstaller: true
 };
 const GM_ADMIN_KEY = String(process.env.GM_ADMIN_KEY || 'DELTA666').trim();
