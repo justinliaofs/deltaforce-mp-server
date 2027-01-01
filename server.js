@@ -22,12 +22,12 @@ const SOCIAL_DB_PATH = path.join(DATA_DIR, 'social_db.json');
 // Serves the latest APK directly from Render Singapore RAM cache (/api/download-apk) so China players download without VPN!
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://deltaforce-mp-server.onrender.com';
 const APP_VERSION_FALLBACK = {
-  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '131', 10),
-  versionName: process.env.LATEST_VERSION_NAME || '121.0.0',
+  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '132', 10),
+  versionName: process.env.LATEST_VERSION_NAME || '122.0.0',
   downloadUrl: `${PUBLIC_BASE_URL}/api/download-apk`,
   githubApkUrl: process.env.LATEST_APK_URL || 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest/download/DeltaForce-ZeroDam-latest.apk',
   releasePageUrl: 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest',
-  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v121.0 全面强化全枪械后坐力与弹道散射手感：1) 全部25把枪械基础垂直/水平后坐力与腰射/开镜散射大幅提升（约2倍）；2) 新增真实持续开火枪口上抬（需手动下拉压枪）、连射后坐力递增与更强镜头震动；3) 新增连发弹道扩散（Bloom）以及移动/跳跃散射惩罚，并同步放大动态准星扩散反馈！',
+  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v122.0 弹药卸弹与真实护甲/头盔耐久上限损耗系统：1) 修复1v1与常规对局进局缺子弹问题，确保出战枪械满弹匣且保底备弹自动装入不丢失；2) 新增仓库与局内背包「卸下弹匣子弹 / 装填弹匣」功能，支持将装备枪或背包枪弹匣内子弹退回仓库/胸挂/背包；3) 新增仓库维修防弹衣与头盔功能，且无论在仓库还是对局内使用修甲/修头包，每次维修都会永久降低最大耐久上限！',
   autoPopupInstaller: true
 };
 const GM_ADMIN_KEY = String(process.env.GM_ADMIN_KEY || 'DELTA666').trim();
