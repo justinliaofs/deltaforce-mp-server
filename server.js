@@ -22,12 +22,12 @@ const SOCIAL_DB_PATH = path.join(DATA_DIR, 'social_db.json');
 // Serves the latest APK directly from Render Singapore RAM cache (/api/download-apk) so China players download without VPN!
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://deltaforce-mp-server.onrender.com';
 const APP_VERSION_FALLBACK = {
-  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '135', 10),
-  versionName: process.env.LATEST_VERSION_NAME || '125.0.0',
+  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '136', 10),
+  versionName: process.env.LATEST_VERSION_NAME || '126.0.0',
   downloadUrl: `${PUBLIC_BASE_URL}/api/download-apk`,
   githubApkUrl: process.env.LATEST_APK_URL || 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest/download/DeltaForce-ZeroDam-latest.apk',
   releasePageUrl: 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest',
-  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v125.0 深度排查修复卡顿 + 局内脚步声与沉浸细节全面升级：1) 修复阴影每0.16s全图重绘导致的周期掉帧、取消开/关镜同步遮挡射线卡顿、将碰撞分离/掉落物/队友标记/Boss血条按30Hz/20Hz节流；2) 升级双层多材质立体脚步声（水泥/金属/木板/草地/水面）并新增AI敌人/首领空间脚步声；3) 新增360°敌方脚步声方向指示环（👣）、弹匣余弹不足20%金属击针提示音与残血心跳声！',
+  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v126.0 全面重构大厅仓库与局内战术背包UI：全装备+胸挂+口袋+背包同屏一览，所有枪械卡片与局内HUD实时显示3D枪械皮肤！',
   autoPopupInstaller: true
 };
 const GM_ADMIN_KEY = String(process.env.GM_ADMIN_KEY || 'DELTA666').trim();
