@@ -22,12 +22,12 @@ const SOCIAL_DB_PATH = path.join(DATA_DIR, 'social_db.json');
 // Serves the latest APK directly from Render Singapore RAM cache (/api/download-apk) so China players download without VPN!
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://deltaforce-mp-server.onrender.com';
 const APP_VERSION_FALLBACK = {
-  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '146', 10),
-  versionName: process.env.LATEST_VERSION_NAME || '136.0.0',
+  versionCode: parseInt(process.env.LATEST_VERSION_CODE || '147', 10),
+  versionName: process.env.LATEST_VERSION_NAME || '137.0.0',
   downloadUrl: `${PUBLIC_BASE_URL}/api/download-apk`,
   githubApkUrl: process.env.LATEST_APK_URL || 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest/download/DeltaForce-ZeroDam-latest.apk',
   releasePageUrl: 'https://github.com/justinliaofs/deltaforce-mp-server/releases/latest',
-  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v136.0 电影级战术光影与画质升级：1) 升级战局与大厅 HDR 风格 IBL 环境反射贴图，大幅增强枪械金属、倍镜镜片与干员护甲高光层次；2) 优化战局阳光主光、冷蓝天光阴影与大气轮廓光对比度，并提升移动端默认阴影分辨率至 1024/2048px；3) 升级大厅与改枪台三点战术机库光影，立体感更接近次世代战术射击画质！',
+  releaseNotes: process.env.LATEST_RELEASE_NOTES || 'v137.0 场景材质与第一人称枪械光影深度打磨：1) 升级行政楼玻璃幕墙（百叶窗/暖光室内纵深/双层天光斜向反光）、沥青战术公路（双车道磨损+虚线标线）与沙袋掩体粗麻布风化贴图；2) 强化第一人称视角双点专属补光与冷色边缘轮廓光，室内暗处枪械金属倒角依然清晰锐利！',
   autoPopupInstaller: true
 };
 const GM_ADMIN_KEY = String(process.env.GM_ADMIN_KEY || 'DELTA666').trim();
