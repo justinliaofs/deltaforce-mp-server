@@ -17,6 +17,59 @@ const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 const MAX_ROOM_PLAYERS = 9;
 const DATA_DIR = path.join(__dirname, 'data');
 const SOCIAL_DB_PATH = path.join(DATA_DIR, 'social_db.json');
+const MISTAKES_DB_PATH = path.join(DATA_DIR, 'mistakes_db.json');
+
+// ================= LIQUID ISLAND HELPER - MISTAKES CLOUD SYNC (TEXT-ONLY) =================
+const mistakesByEnKey = new Map(); // en.toLowerCase() -> { zh, en, ts }
+function loadMistakesDb() {
+  try {
+    if (!fs.existsSync(MISTAKES_DB_PATH)) return;
+    const raw = JSON.parse(fs.readFileSync(MISTAKES_DB_PATH, 'utf8'));
+    if (Array.isArray(raw)) {
+      for (const item of raw) {
+        if (!item || typeof item.en !== 'string') continue;
+        const en = item.en.trim();
+        const zh = typeof item.zh === 'string' ? item.zh.trim() : '';
+        if (en.length >= 1 && en.length <= 160) {
+          mistakesByEnKey.set(en.toLowerCase(), {
+            zh: zh || ('错题本_' + en),
+            en,
+            ts: Number(item.ts) || Date.now()
+          });
+        }
+      }
+    }
+    console.log(`[MISTAKES] Loaded ${mistakesByEnKey.size} cloud mistake entries.`);
+  } catch (e) {
+    console.warn('[MISTAKES] Failed to load DB:', e.message);
+  }
+}
+function saveMistakesDb() {
+  try {
+    if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+    const arr = Array.from(mistakesByEnKey.values());
+    fs.writeFileSync(MISTAKES_DB_PATH, JSON.stringify(arr), 'utf8');
+  } catch (e) {
+    console.warn('[MISTAKES] Failed to save DB:', e.message);
+  }
+}
+function upsertMistakeEntry(zhRaw, enRaw, tsRaw) {
+  const en = String(enRaw || '').trim().slice(0, 160);
+  const zh = String(zhRaw || '').trim().slice(0, 160);
+  if (!en) return false;
+  const key = en.toLowerCase();
+  const prev = mistakesByEnKey.get(key);
+  const finalZh = zh || (prev && prev.zh) || ('错题本_' + en);
+  if (prev && prev.zh === finalZh && prev.en === en) return false;
+  if (!prev && mistakesByEnKey.size >= 8000) {
+    // Evict oldest entry if cap reached
+    const oldestKey = mistakesByEnKey.keys().next().value;
+    if (oldestKey) mistakesByEnKey.delete(oldestKey);
+  }
+  mistakesByEnKey.set(key, { zh: finalZh, en, ts: Number(tsRaw) || Date.now() });
+  return true;
+}
+loadMistakesDb();
 
 // ================= APP AUTO-UPDATE VERSION REGISTRY + CHINA-FAST APK PROXY =================
 // Serves the latest APK directly from Render Singapore RAM cache (/api/download-apk) so China players download without VPN!
@@ -2568,6 +2621,47 @@ const server = http.createServer((req, res) => {
     });
     return;
   }
+  if (urlPath === '/api/mistakes' || urlPath === '/mistakes') {
+    if (req.method === 'GET') {
+      res.writeHead(200, {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': 'no-store',
+        'Access-Control-Allow-Origin': '*'
+      });
+      res.end(JSON.stringify(Array.from(mistakesByEnKey.values())));
+      return;
+    }
+    if (req.method === 'POST') {
+      let body = '';
+      req.on('data', chunk => { body += chunk; if (body.length > 512 * 1024) req.destroy(); });
+      req.on('end', () => {
+        res.writeHead(200, {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Access-Control-Allow-Origin': '*'
+        });
+        try {
+          const payload = JSON.parse(body || '{}');
+          let added = 0;
+          if (Array.isArray(payload.items)) {
+            for (const it of payload.items) {
+              if (it && upsertMistakeEntry(it.zh, it.en, it.ts || it.timestamp)) added++;
+            }
+          } else if (Array.isArray(payload)) {
+            for (const it of payload) {
+              if (it && upsertMistakeEntry(it.zh, it.en, it.ts || it.timestamp)) added++;
+            }
+          } else if (payload && payload.en) {
+            if (upsertMistakeEntry(payload.zh, payload.en, payload.ts || payload.timestamp)) added++;
+          }
+          if (added > 0) saveMistakesDb();
+          res.end(JSON.stringify({ ok: true, added, total: mistakesByEnKey.size }));
+        } catch (e) {
+          res.end(JSON.stringify({ ok: false, error: 'Invalid JSON: ' + e.message }));
+        }
+      });
+      return;
+    }
+  }
   if (urlPath === '/api/ping' || urlPath === '/ping') {
     res.writeHead(200, {
       'Content-Type': 'text/plain; charset=utf-8',
@@ -2591,7 +2685,8 @@ const server = http.createServer((req, res) => {
     service: 'FalconOps-Cloud-Multiplayer',
     version: '4.0.0',
     gmAdminUrl: `${PUBLIC_BASE_URL}/admin`,
-    features: ['gm-admin-web', 'in-game-mailbox', 'cross-uninstall-cloud-save', 'rooms', 'matchmaking-10s-total', 'china-apk-proxy', 'multi-spawn-random', 'app-auto-update', 'webrtc-p2p-udp', 'public-matchmaking', 'room-chat', 'world-chat', 'private-chat', 'raid-chat', 'ready-check', 'unique-callsign', 'friends', 'search', 'team-invite', 'low-latency-sync', 'op-skills-sync', '3d-ping', 'shared-loot-drop'],
+    features: ['mistakes-cloud-sync', 'gm-admin-web', 'in-game-mailbox', 'cross-uninstall-cloud-save', 'rooms', 'matchmaking-10s-total', 'china-apk-proxy', 'multi-spawn-random', 'app-auto-update', 'webrtc-p2p-udp', 'public-matchmaking', 'room-chat', 'world-chat', 'private-chat', 'raid-chat', 'ready-check', 'unique-callsign', 'friends', 'search', 'team-invite', 'low-latency-sync', 'op-skills-sync', '3d-ping', 'shared-loot-drop'],
+    mistakesCount: mistakesByEnKey.size,
     rooms: rooms.size,
     matchmakingQueues: mmQueues.size,
     publicRooms: buildPublicRoomsList().length,
